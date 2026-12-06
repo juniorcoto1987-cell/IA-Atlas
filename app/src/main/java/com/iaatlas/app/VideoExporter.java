@@ -11,7 +11,7 @@ public final class VideoExporter {
     public interface Callback { void done(File file, Exception error); }
     private VideoExporter() {}
 
-    public static void export(Context context, String title, int seconds, int captionColor, Callback callback) {
+    public static void export(Context context, String title, String narration, int seconds, int captionColor, Callback callback) {
         new Thread(() -> {
             File result = null;
             Exception failure = null;
@@ -47,7 +47,7 @@ public final class VideoExporter {
                     ByteBuffer input = encoder.getInputBuffer(inputIndex);
                     if (input == null) throw new Exception("Buffer de vídeo indisponível.");
                     input.clear();
-                    drawFrame(canvas, p, width, height, title, captionColor, frame / (float) frames);
+                    drawFrame(canvas, p, width, height, title, narration, captionColor, frame / (float) frames);
                     int[] pixels = new int[width * height];
                     bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
                     argbToI420(pixels, width, height, input);
@@ -101,7 +101,7 @@ public final class VideoExporter {
         }).start();
     }
 
-    private static void drawFrame(Canvas c, Paint p, int w, int h, String title, int caption, float phase) {
+    private static void drawFrame(Canvas c, Paint p, int w, int h, String title, String narration, int caption, float phase) {
         p.setShader(new LinearGradient(0, 0, 0, h, Color.rgb(5, 12, 35), Color.rgb(24, 78, 132), Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p); p.setShader(null);
         p.setColor(Color.WHITE);
@@ -117,6 +117,13 @@ public final class VideoExporter {
         p.setColor(Color.argb(210,0,0,0)); c.drawRect(0,h-170,w,h,p);
         p.setColor(caption); p.setTextSize(30); c.drawText(title.length()>30?title.substring(0,27)+"...":title,w/2,h-92,p);
         p.setTextSize(18); p.setColor(Color.WHITE); p.setFakeBoldText(false); c.drawText("DOCUMENTÁRIO",w/2,h-48,p);
+    }
+
+    private static String captionAt(String narration, float phase) {
+        if (narration == null || narration.trim().isEmpty()) return "Conhecimento em movimento";
+        String[] parts = narration.split("(?<=[.!?])\\\\s+");
+        int index = Math.min(parts.length - 1, (int)(phase * parts.length));
+        return parts[Math.max(0, index)].trim();
     }
 
     private static void argbToI420(int[] pixels, int w, int h, ByteBuffer out) {
