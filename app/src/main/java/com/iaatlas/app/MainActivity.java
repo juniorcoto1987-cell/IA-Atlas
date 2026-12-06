@@ -3,7 +3,10 @@ package com.iaatlas.app;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
-import android.speech.tts.TextToSpeech;\nimport android.speech.tts.UtteranceProgressListener;\nimport android.os.Environment;\nimport java.io.File;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.os.Environment;
+import java.io.File;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -211,7 +214,8 @@ public class MainActivity extends Activity {
                                 return;
                             }
                             status.setText("Vídeo: " + file.getAbsolutePath() +
-                                "\\nNarração WAV: " + narrationFile.getAbsolutePath());
+                                "
+Narração WAV: " + narrationFile.getAbsolutePath());
                             Toast.makeText(MainActivity.this,
                                 "Vídeo e narração criados. A narração WAV está separada do MP4.",
                                 Toast.LENGTH_LONG).show();
