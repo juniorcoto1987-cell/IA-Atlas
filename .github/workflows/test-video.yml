@@ -1,0 +1,58 @@
+name: IA Atlas - teste real de vídeo
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  render-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configurar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compilar, abrir o app e renderizar MP4 no Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            gradle --no-daemon :app:assembleDebug
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am force-stop com.iaatlas.app
+            adb shell am start -n com.iaatlas.app/.MainActivity --ez ia_atlas_ci_video_test true
+            mkdir -p test-output
+            VIDEO=""
+            for i in $(seq 1 90); do
+              VIDEO=$(adb shell "find /sdcard/Android/data/com.iaatlas.app/files/Movies/IAAtlas -name 'IA_Atlas_*.mp4' 2>/dev/null | head -n 1" | tr -d '\r')
+              if [ -n "$VIDEO" ]; then
+                SIZE=$(adb shell stat -c%s "$VIDEO" 2>/dev/null | tr -d '\r')
+                if [ -n "$SIZE" ] && [ "$SIZE" -gt 2048 ]; then break; fi
+              fi
+              VIDEO=""
+              sleep 2
+            done
+            if [ -z "$VIDEO" ]; then
+              adb logcat -d -s AndroidRuntime:E MediaCodec:E
+              echo "O app não gerou o MP4 no emulador."
+              exit 1
+            fi
+            adb pull "$VIDEO" test-output/IA-Atlas-teste-real.mp4
+            ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json test-output/IA-Atlas-teste-real.mp4
+      - name: Guardar vídeo gerado pelo aplicativo
+        uses: actions/upload-artifact@v4
+        with:
+          name: IA-Atlas-video-gerado-no-app
+          path: test-output/IA-Atlas-teste-real.mp4
+          if-no-files-found: error
