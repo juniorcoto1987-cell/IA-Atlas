@@ -7,19 +7,37 @@ on:
 
 jobs:
   render-video:
-    runs-on: ubuntu-latest
+    # O emulador Android 37 exige aceleração de CPU; o runner Ubuntu do GitHub oferece KVM.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Habilitar aceleração KVM do Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::Este runner não disponibilizou /dev/kvm; o emulador Android 37 não pode iniciar sem aceleração."
+            exit 1
+          fi
+          sudo chmod 666 /dev/kvm
+          ls -l /dev/kvm
+          echo "KVM habilitado para o emulador."
+
       - name: Compilar, abrir o app e renderizar MP4 no Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -27,32 +45,38 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: |
+            set -euo pipefail
             gradle --no-daemon :app:assembleDebug
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb shell am force-stop com.iaatlas.app
             adb shell am start -n com.iaatlas.app/.MainActivity --ez ia_atlas_ci_video_test true
             mkdir -p test-output
             VIDEO=""
-            for i in $(seq 1 90); do
+            for i in $(seq 1 150); do
               VIDEO=$(adb shell "find /sdcard/Android/data/com.iaatlas.app/files/Movies/IAAtlas -name 'IA_Atlas_*.mp4' 2>/dev/null | head -n 1" | tr -d '\r')
               if [ -n "$VIDEO" ]; then
-                SIZE=$(adb shell stat -c%s "$VIDEO" 2>/dev/null | tr -d '\r')
+                SIZE=$(adb shell stat -c%s "$VIDEO" 2>/dev/null | tr -d '\r' || true)
                 if [ -n "$SIZE" ] && [ "$SIZE" -gt 2048 ]; then break; fi
               fi
               VIDEO=""
               sleep 2
             done
             if [ -z "$VIDEO" ]; then
-              adb logcat -d -s AndroidRuntime:E MediaCodec:E
-              echo "O app não gerou o MP4 no emulador."
+              echo "::error::O app não gerou o MP4 dentro do prazo. Últimos erros do Android:"
+              adb logcat -d -t 1500 -s AndroidRuntime:E MediaCodec:E MediaMuxer:E
               exit 1
             fi
             adb pull "$VIDEO" test-output/IA-Atlas-teste-real.mp4
             ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -show_entries format=duration -of json test-output/IA-Atlas-teste-real.mp4
+
       - name: Guardar vídeo gerado pelo aplicativo
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: IA-Atlas-video-gerado-no-app
           path: test-output/IA-Atlas-teste-real.mp4
-          if-no-files-found: error
+          if-no-files-found: warn
