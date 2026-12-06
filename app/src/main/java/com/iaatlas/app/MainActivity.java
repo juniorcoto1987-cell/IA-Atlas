@@ -214,8 +214,7 @@ public class MainActivity extends Activity {
                                 return;
                             }
                             status.setText("Vídeo: " + file.getAbsolutePath() +
-                                "
-Narração WAV: " + narrationFile.getAbsolutePath());
+                                "\\nNarração WAV: " + narrationFile.getAbsolutePath());
                             Toast.makeText(MainActivity.this,
                                 "Vídeo e narração criados. A narração WAV está separada do MP4.",
                                 Toast.LENGTH_LONG).show();
