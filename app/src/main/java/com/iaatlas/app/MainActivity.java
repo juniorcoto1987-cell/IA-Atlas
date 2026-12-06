@@ -38,20 +38,20 @@ public class MainActivity extends Activity {
                     // Não force pitch grave: isso costuma deixar a voz artificial.
                     // Escolha a melhor voz brasileira instalada; vozes de rede podem soar mais naturais.
                     android.speech.tts.Voice bestVoice = null;
+                    int bestScore = Integer.MIN_VALUE;
                     if (android.os.Build.VERSION.SDK_INT >= 21 && tts.getVoices() != null) {
                         for (android.speech.tts.Voice candidate : tts.getVoices()) {
                             Locale voiceLocale = candidate.getLocale();
-                            if (voiceLocale != null &&
-                                "pt".equalsIgnoreCase(voiceLocale.getLanguage()) &&
-                                ("BR".equalsIgnoreCase(voiceLocale.getCountry()) ||
-                                 voiceLocale.getCountry().isEmpty())) {
-                                if (bestVoice == null ||
-                                    candidate.getQuality() > bestVoice.getQuality() ||
-                                    (candidate.getQuality() == bestVoice.getQuality() &&
-                                     candidate.isNetworkConnectionRequired() &&
-                                     !bestVoice.isNetworkConnectionRequired())) {
-                                    bestVoice = candidate;
-                                }
+                            if (voiceLocale == null || !"pt".equalsIgnoreCase(voiceLocale.getLanguage()))
+                                continue;
+                            String country = voiceLocale.getCountry();
+                            if (!"BR".equalsIgnoreCase(country) && !country.isEmpty()) continue;
+                            int score = candidate.getQuality() * 10;
+                            if ("BR".equalsIgnoreCase(country)) score += 10000;
+                            if (candidate.isNetworkConnectionRequired()) score += 1;
+                            if (score > bestScore) {
+                                bestScore = score;
+                                bestVoice = candidate;
                             }
                         }
                     }
