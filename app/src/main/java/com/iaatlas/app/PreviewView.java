@@ -90,6 +90,19 @@ public class PreviewView extends View {
         c.restore();
     }
 
+    private void satellite(Canvas c, float x, float y, float scale, float angle) {
+        c.save(); c.translate(x, y); c.rotate(angle); c.scale(scale, scale);
+        fill(c, Color.rgb(220, 230, 245));
+        c.drawRect(-13, -8, 13, 8, paint);
+        fill(c, Color.rgb(55, 145, 220));
+        c.drawRect(-42, -12, -17, 12, paint); c.drawRect(17, -12, 42, 12, paint);
+        fill(c, Color.rgb(245, 205, 95));
+        c.drawCircle(0, 0, 5, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2);
+        c.drawLine(0, -8, 0, -25, paint); c.drawLine(0, -25, 8, -31, paint);
+        paint.setStyle(Paint.Style.FILL); c.restore();
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float w = getWidth(), h = getHeight();
@@ -108,6 +121,7 @@ public class PreviewView extends View {
             canvas.drawCircle(x, y, (i % 3 == 0) ? 1.8f : 1.1f, paint);
         }
 
+        boolean starlink = subject.toLowerCase(java.util.Locale.ROOT).contains("starlink") || subject.toLowerCase(java.util.Locale.ROOT).contains("satélite") || subject.toLowerCase(java.util.Locale.ROOT).contains("satelite") || subject.toLowerCase(java.util.Locale.ROOT).contains("spacex");
         float runwayY = h * 0.76f;
         float planeX;
         float planeY;
@@ -165,14 +179,15 @@ public class PreviewView extends View {
         paint.setStyle(Paint.Style.STROKE);
         canvas.drawLine(planeX - 48, planeY + 8, planeX - 15, planeY + 3, paint);
         paint.setStyle(Paint.Style.FILL);
-        airplane(canvas, planeX, planeY, Math.max(0.65f, w / 360f), angle);
+        if (starlink) satellite(canvas, planeX, planeY, Math.max(0.65f, w / 360f), angle);
+        else airplane(canvas, planeX, planeY, Math.max(0.65f, w / 360f), angle);
 
         fill(canvas, Color.argb(185, 4, 10, 28));
         canvas.drawRect(0, 0, w, h * 0.17f, paint);
         paint.setColor(Color.WHITE);
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(Math.max(13, w * 0.043f));
-        canvas.drawText("IA ATLAS • DOCUMENTÁRIO", w / 2, h * 0.105f, paint);
+        canvas.drawText(starlink ? "IA ATLAS • REDE DE SATÉLITES" : "IA ATLAS • DOCUMENTÁRIO", w / 2, h * 0.105f, paint);
 
         fill(canvas, Color.argb(205, 4, 10, 28));
         canvas.drawRect(0, h * 0.81f, w, h, paint);
