@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
                     }
                     if (bestVoice != null) tts.setVoice(bestVoice);
                     tts.setPitch(1.0f);
-                    tts.setSpeechRate(0.90f);
+                    tts.setSpeechRate(0.98f);
                 }
             }
         });
@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
         if (subject.isEmpty()) { topic.setError("Digite o assunto do vídeo"); return; }
         if (generatedScript.isEmpty()) generateScript();
         if (!ttsReady) {
-            status.setText("Instale uma voz em português nas configurações do Android para gerar a narração.");
+            status.setText("A voz em português não está disponível. Instale uma voz pt-BR de alta qualidade nas configurações de Texto para voz.");
             return;
         }
         int minutes = duration.getSelectedItemPosition() + 1;
@@ -226,18 +226,19 @@ public class MainActivity extends Activity {
                 if (!utteranceId.equals(id)) return;
                 runOnUiThread(() -> {
                     status.setText("Narração salva. Renderizando vídeo com legendas...");
-                    VideoExporter.export(MainActivity.this, subject, generatedScript,
+                    VideoExporter.export(MainActivity.this, subject, generatedScript, narrationFile,
                         minutes * 60, color, (file, error) -> {
                             if (error != null || file == null) {
-                                status.setText("Falha ao exportar vídeo: " +
+                                status.setText("Falha ao montar o MP4 com áudio: " +
                                     (error == null ? "erro desconhecido" : error.getMessage()) +
-                                    " • Áudio: " + narrationFile.getAbsolutePath());
+                                    "\\nNarração WAV: " + narrationFile.getAbsolutePath());
+                                Toast.makeText(MainActivity.this, "Falha na exportação. Confira a mensagem na tela.",
+                                    Toast.LENGTH_LONG).show();
                                 return;
                             }
-                            status.setText("Vídeo: " + file.getAbsolutePath() +
-                                "\\nNarração WAV: " + narrationFile.getAbsolutePath());
+                            status.setText("MP4 com narração salvo em:\\n" + file.getAbsolutePath());
                             Toast.makeText(MainActivity.this,
-                                "Vídeo e narração criados. A narração WAV está separada do MP4.",
+                                "Vídeo MP4 com narração e legendas criado!",
                                 Toast.LENGTH_LONG).show();
                         });
                 });
