@@ -12,6 +12,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private EditText topic;
+    private TextView scriptPreview;
+    private String generatedScript = "";
     private Spinner duration;
     private RadioGroup captionColor;
     private TextView status;
@@ -73,6 +75,17 @@ public class MainActivity extends Activity {
         topic.setPadding(dp(12), 0, dp(12), 0);
         topic.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.CYAN));
         root.addView(topic, new LinearLayout.LayoutParams(-1, dp(50)));
+        Button scriptButton = new Button(this);
+        scriptButton.setText("GERAR ROTEIRO");
+        root.addView(scriptButton, new LinearLayout.LayoutParams(-1, dp(50)));
+        scriptButton.setOnClickListener(v -> generateScript());
+        scriptPreview = new TextView(this);
+        scriptPreview.setTextColor(Color.WHITE);
+        scriptPreview.setTextSize(14);
+        scriptPreview.setPadding(dp(12), dp(10), dp(12), dp(10));
+        scriptPreview.setBackgroundColor(Color.rgb(20, 30, 55));
+        scriptPreview.setText("O roteiro aparecerá aqui.");
+        root.addView(scriptPreview, new LinearLayout.LayoutParams(-1, -2));
 
         root.addView(label("DURAÇÃO"));
         duration = new Spinner(this);
@@ -147,13 +160,27 @@ public class MainActivity extends Activity {
 
     private void speakSample() {
         String subject = topic.getText().toString().trim();
-        if (subject.isEmpty()) subject = "Bem-vindo ao IA Atlas. Vamos criar um documentário.";
+        if (generatedScript.isEmpty()) generateScript();
+        String narration = generatedScript.isEmpty() ? "Bem-vindo ao IA Atlas. Vamos criar um documentário." : generatedScript;
         if (!ttsReady) {
             status.setText("A voz em português não está disponível neste aparelho.");
             return;
         }
-        tts.speak(subject, TextToSpeech.QUEUE_FLUSH, null, "ia_atlas_sample");
+        tts.speak(narration, TextToSpeech.QUEUE_FLUSH, null, "ia_atlas_sample");
         status.setText("Reproduzindo voz pt-BR com tom mais grave.");
+    }
+
+    private void generateScript() {
+        String subject = topic.getText().toString().trim();
+        if (subject.isEmpty()) { topic.setError("Digite o assunto do vídeo"); return; }
+        String key = subject.toLowerCase(Locale.ROOT);
+        if (key.contains("starlink") || key.contains("satélite") || key.contains("satelite") || key.contains("spacex")) {
+            generatedScript = "Você já imaginou ter internet em praticamente qualquer lugar do planeta? Essa é a proposta da Starlink, serviço de internet via satélites desenvolvido pela SpaceX. Diferente dos sistemas tradicionais, ela utiliza uma grande rede de satélites em órbita baixa da Terra. Como ficam mais próximos do planeta, o sinal pode ter menor atraso. Uma antena especial se comunica com os satélites que passam pelo céu, que encaminham os dados para estações em solo e, em alguns casos, usam enlaces a laser entre si. A rede pode ajudar comunidades rurais, embarcações e regiões onde instalar cabos é difícil. Mas há desafios: é preciso ter uma visão relativamente livre do céu, e o desempenho varia conforme a capacidade disponível em cada região. A grande quantidade de satélites também exige coordenação para reduzir riscos de colisões e impactos na observação astronômica. A Starlink mostra como a tecnologia espacial está mudando a conectividade, e essa transformação ainda está em andamento.";
+        } else {
+            generatedScript = "Hoje vamos entender " + subject + ". Para começar, precisamos conhecer a ideia principal e por que esse assunto é importante. Pesquisas, descobertas e novas tecnologias ajudam a transformar a maneira como entendemos esse tema. Um dos pontos mais interessantes é como diferentes fatores se conectam e afetam nosso cotidiano. Também existem desafios, limitações e perguntas que continuam sendo estudadas. Conhecer esses detalhes ajuda a separar fatos de suposições e a compreender melhor o mundo. Esse foi um resumo de " + subject + ". Continue acompanhando o IA Atlas para descobrir mais.";
+        }
+        scriptPreview.setText(generatedScript);
+        status.setText("Roteiro criado. Você já pode testar a narração.");
     }
 
     private int dp(int value) {
