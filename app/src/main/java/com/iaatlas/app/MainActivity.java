@@ -121,6 +121,11 @@ public class MainActivity extends Activity {
         root.addView(voiceButton, new LinearLayout.LayoutParams(-1, dp(50)));
         voiceButton.setOnClickListener(v -> speakSample());
 
+        Button exportButton = new Button(this);
+        exportButton.setText("EXPORTAR VÍDEO MP4");
+        root.addView(exportButton, new LinearLayout.LayoutParams(-1, dp(54)));
+        exportButton.setOnClickListener(v -> exportVideo());
+
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
         status.setText("Projeto inicial • prévia visual e teste de voz");
@@ -168,6 +173,26 @@ public class MainActivity extends Activity {
         }
         tts.speak(narration, TextToSpeech.QUEUE_FLUSH, null, "ia_atlas_sample");
         status.setText("Reproduzindo voz pt-BR com tom mais grave.");
+    }
+
+
+    private void exportVideo() {
+        String subject = topic.getText().toString().trim();
+        if (subject.isEmpty()) { topic.setError("Digite o assunto do vídeo"); return; }
+        if (generatedScript.isEmpty()) generateScript();
+        int minutes = duration.getSelectedItemPosition() + 1;
+        boolean yellow = captionColor.getCheckedRadioButtonId() ==
+            ((RadioButton) captionColor.getChildAt(0)).getId();
+        int color = yellow ? Color.YELLOW : Color.WHITE;
+        status.setText("Renderizando MP4 vertical. Aguarde; o processo pode demorar.");
+        VideoExporter.export(this, subject, minutes * 60, color, (file, error) -> {
+            if (error != null || file == null) {
+                status.setText("Falha ao exportar: " + (error == null ? "erro desconhecido" : error.getMessage()));
+                return;
+            }
+            status.setText("MP4 salvo em: " + file.getAbsolutePath());
+            Toast.makeText(this, "Vídeo MP4 criado na pasta IAAtlas", Toast.LENGTH_LONG).show();
+        });
     }
 
     private void generateScript() {
