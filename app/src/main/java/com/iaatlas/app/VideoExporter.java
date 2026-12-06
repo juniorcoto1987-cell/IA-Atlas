@@ -170,6 +170,30 @@ public final class VideoExporter {
         }
     }
 
+    private static int drainVideoEncoder(MediaCodec codec, MediaMuxer muxer,
+                                         MediaCodec.BufferInfo info, int[] track,
+                                         boolean[] muxerStarted, boolean[] endOfStream,
+                                         long timeoutUs) throws Exception {
+        int out = codec.dequeueOutputBuffer(info, timeoutUs);
+        if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+            if (muxerStarted[0]) throw new IOException("Formato AVC alterado inesperadamente.");
+            track[0] = muxer.addTrack(codec.getOutputFormat());
+            muxer.start();
+            muxerStarted[0] = true;
+        } else if (out >= 0) {
+            ByteBuffer data = codec.getOutputBuffer(out);
+            if (data != null && info.size > 0 && muxerStarted[0] &&
+                (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                data.position(info.offset);
+                data.limit(info.offset + info.size);
+                muxer.writeSampleData(track[0], data, info);
+            }
+            endOfStream[0] = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+            codec.releaseOutputBuffer(out, false);
+        }
+        return out;
+    }
+
     private static void renderVideo(String title, String narration, int seconds, long audioUs,
                                     int captionColor, File output) throws Exception {
         MediaFormat fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, W, H);
@@ -180,8 +204,9 @@ public final class VideoExporter {
 
         MediaCodec codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
         MediaMuxer muxer = new MediaMuxer(output.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-        boolean started = false, eos = false;
-        int track = -1;
+        boolean[] started = {false};
+        boolean[] eos = {false};
+        int[] track = {-1};
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         Bitmap bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
@@ -191,9 +216,22 @@ public final class VideoExporter {
         try {
             codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
             codec.start();
+
             for (int frame = 0; frame < frames; frame++) {
-                int inIndex = codec.dequeueInputBuffer(10000);
-                if (inIndex < 0) throw new IOException("Tempo esgotado no codificador de vídeo.");
+                int inIndex = -1;
+                long inputDeadline = android.os.SystemClock.elapsedRealtime() + 30000L;
+                while (inIndex < 0) {
+                    inIndex = codec.dequeueInputBuffer(10000);
+                    if (inIndex >= 0) break;
+
+                    int drained = drainVideoEncoder(codec, muxer, info, track, started, eos, 10000);
+                    if (eos[0]) throw new IOException("O codificador encerrou antes de receber todos os quadros.");
+                    if (drained == MediaCodec.INFO_TRY_AGAIN_LATER &&
+                        android.os.SystemClock.elapsedRealtime() >= inputDeadline) {
+                        throw new IOException("Tempo esgotado aguardando buffer de entrada do codificador de vídeo (30 s).");
+                    }
+                }
+
                 ByteBuffer in = codec.getInputBuffer(inIndex);
                 if (in == null) throw new IOException("Buffer de vídeo indisponível.");
                 in.clear();
@@ -206,51 +244,41 @@ public final class VideoExporter {
                 codec.queueInputBuffer(inIndex, 0, W * H * 3 / 2, pts, 0);
                 lastPts = pts;
 
+                // Não presume que o encoder entregará um quadro em 10 ms.
+                // Drena tudo que já estiver pronto antes de solicitar o próximo buffer.
                 while (true) {
-                    int out = codec.dequeueOutputBuffer(info, 0);
+                    int out = drainVideoEncoder(codec, muxer, info, track, started, eos, 0);
                     if (out == MediaCodec.INFO_TRY_AGAIN_LATER) break;
-                    if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                        if (started) throw new IOException("Formato AVC alterado inesperadamente.");
-                        track = muxer.addTrack(codec.getOutputFormat());
-                        muxer.start(); started = true;
-                    } else if (out >= 0) {
-                        ByteBuffer data = codec.getOutputBuffer(out);
-                        if (data != null && info.size > 0 && started &&
-                            (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                            data.position(info.offset); data.limit(info.offset + info.size);
-                            muxer.writeSampleData(track, data, info);
-                        }
-                        codec.releaseOutputBuffer(out, false);
-                    }
                 }
             }
-            int end = codec.dequeueInputBuffer(10000);
-            if (end < 0) throw new IOException("Não foi possível encerrar o vídeo.");
-            codec.queueInputBuffer(end, 0, 0, lastPts + 1000000L/FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-            while (!eos) {
-                int out = codec.dequeueOutputBuffer(info, 10000);
-                if (out == MediaCodec.INFO_TRY_AGAIN_LATER) continue;
-                if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    if (started) throw new IOException("Formato AVC alterado inesperadamente.");
-                    track = muxer.addTrack(codec.getOutputFormat());
-                    muxer.start(); started = true;
-                } else if (out >= 0) {
-                    ByteBuffer data = codec.getOutputBuffer(out);
-                    if (data != null && info.size > 0 && started &&
-                        (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                        data.position(info.offset); data.limit(info.offset + info.size);
-                        muxer.writeSampleData(track, data, info);
-                    }
-                    eos = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
-                    codec.releaseOutputBuffer(out, false);
+
+            int endIndex = -1;
+            long eosDeadline = android.os.SystemClock.elapsedRealtime() + 30000L;
+            while (endIndex < 0) {
+                endIndex = codec.dequeueInputBuffer(10000);
+                if (endIndex >= 0) break;
+                drainVideoEncoder(codec, muxer, info, track, started, eos, 10000);
+                if (android.os.SystemClock.elapsedRealtime() >= eosDeadline) {
+                    throw new IOException("Tempo esgotado aguardando buffer para encerrar o vídeo.");
                 }
             }
-            if (!started) throw new IOException("O vídeo não produziu faixa AVC.");
+            codec.queueInputBuffer(endIndex, 0, 0, lastPts + 1000000L / FPS,
+                MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+
+            long outputDeadline = android.os.SystemClock.elapsedRealtime() + 30000L;
+            while (!eos[0]) {
+                int out = drainVideoEncoder(codec, muxer, info, track, started, eos, 10000);
+                if (out == MediaCodec.INFO_TRY_AGAIN_LATER &&
+                    android.os.SystemClock.elapsedRealtime() >= outputDeadline) {
+                    throw new IOException("Tempo esgotado aguardando o encerramento do codificador de vídeo.");
+                }
+            }
+            if (!started[0]) throw new IOException("O vídeo não produziu faixa AVC.");
         } finally {
             bitmap.recycle();
             try { codec.stop(); } catch (Exception ignored) {}
             try { codec.release(); } catch (Exception ignored) {}
-            try { if (started) muxer.stop(); } catch (Exception ignored) {}
+            try { if (started[0]) muxer.stop(); } catch (Exception ignored) {}
             try { muxer.release(); } catch (Exception ignored) {}
         }
     }
