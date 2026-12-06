@@ -1,75 +1,31 @@
 package com.iaatlas.app;
-
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-/** Pesquisa aberta na Wikipédia em português; não exige chave ou conta. */
+import java.io.*;import java.net.*;import java.nio.charset.StandardCharsets;import java.util.*;import org.json.*;
+/** Pesquisa em português e organiza o conteúdo para narração. */
 public final class ResearchService {
-    private ResearchService() {}
-
-    public static final class Result {
-        public final String title;
-        public final String extract;
-        public final String source;
-        Result(String title, String extract, String source) {
-            this.title = title; this.extract = extract; this.source = source;
-        }
-    }
-
-    public static Result search(String topic) throws Exception {
-        String query = URLEncoder.encode(topic, "UTF-8");
-        JSONObject search = request("https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch=" +
-            query + "&format=json&utf8=1&srlimit=1");
-        JSONArray hits = search.getJSONObject("query").getJSONArray("search");
-        if (hits.length() == 0) throw new Exception("Nenhum artigo encontrado para esse assunto.");
-        String title = hits.getJSONObject(0).getString("title");
-        String encodedTitle = URLEncoder.encode(title.replace(' ', '_'), "UTF-8");
-        JSONObject page = request("https://pt.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&titles=" +
-            encodedTitle + "&format=json&utf8=1");
-        JSONObject pages = page.getJSONObject("query").getJSONObject("pages");
-        String key = pages.keys().next();
-        JSONObject article = pages.getJSONObject(key);
-        String extract = article.optString("extract", "").replaceAll("\\n{3,}", "\\n\\n").trim();
-        if (extract.length() < 180) throw new Exception("O artigo encontrado não trouxe conteúdo suficiente.");
-        if (extract.length() > 5200) extract = extract.substring(0, 5200);
-        return new Result(title, extract, "Wikipédia: " + title + " (pt.wikipedia.org)");
-    }
-
-    private static JSONObject request(String address) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(12000);
-        connection.setReadTimeout(15000);
-        connection.setRequestProperty("User-Agent", "IAAtlasAndroid/0.3 (educational video creator)");
-        try {
-            int code = connection.getResponseCode();
-            InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
-            if (code < 200 || code >= 300) throw new Exception("Servidor respondeu HTTP " + code);
-            StringBuilder body = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                String line; while ((line = reader.readLine()) != null) body.append(line);
-            }
-            return new JSONObject(body.toString());
-        } finally { connection.disconnect(); }
-    }
-
-    public static String toNarration(Result result) {
-        String text = result.extract.replaceAll("\\[[0-9]+\\]", "").replaceAll("\\s+", " ").trim();
-        String[] sentences = text.split("(?<=[.!?])\\s+");
-        StringBuilder out = new StringBuilder();
-        for (String sentence : sentences) {
-            if (sentence.trim().length() < 25) continue;
-            if (out.length() > 0) out.append(' ');
-            out.append(sentence.trim());
-            if (out.length() >= 3400) break;
-        }
-        return out.toString();
-    }
+ private ResearchService(){}
+ public static final class Result {public final String title,extract,source;Result(String t,String e,String s){title=t;extract=e;source=s;}}
+ public static Result search(String topic)throws Exception{
+  String q=URLEncoder.encode(topic,"UTF-8");JSONObject sr=request("https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch="+q+"&format=json&utf8=1&srlimit=1");
+  JSONArray hits=sr.getJSONObject("query").getJSONArray("search");if(hits.length()==0)throw new Exception("Nenhum artigo encontrado para esse assunto.");
+  String title=hits.getJSONObject(0).getString("title");String et=URLEncoder.encode(title.replace(' ','_'),"UTF-8");
+  JSONObject pg=request("https://pt.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&titles="+et+"&format=json&utf8=1");
+  JSONObject pages=pg.getJSONObject("query").getJSONObject("pages");String key=pages.keys().next();
+  String extract=pages.getJSONObject(key).optString("extract","").replaceAll("\\[[0-9]+\\]","").replaceAll("\\n{3,}","\\n\\n").trim();
+  if(extract.length()<180)throw new Exception("O artigo encontrado não trouxe conteúdo suficiente.");if(extract.length()>7000)extract=extract.substring(0,7000);
+  return new Result(title,extract,"Wikipédia: "+title+" (pt.wikipedia.org)");
+ }
+ private static JSONObject request(String u)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(15000);c.setRequestProperty("User-Agent","IAAtlasAndroid/0.5");
+  try{int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("Servidor respondeu HTTP "+code);StringBuilder b=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){String line;while((line=r.readLine())!=null)b.append(line);}return new JSONObject(b.toString());}finally{c.disconnect();}
+ }
+ public static String toNarration(Result r){
+  String[] raw=r.extract.replaceAll("\\s+"," ").trim().split("(?<=[.!?])\\s+");List<String> ss=new ArrayList<>();
+  for(String s:raw){s=s.trim();if(s.length()>=35&&!s.matches("(?i)^ver também.*"))ss.add(s);}
+  if(ss.isEmpty())return "Hoje, no IA Atlas, vamos conhecer "+r.title+". Este tema ajuda a entender melhor o mundo ao nosso redor.";
+  StringBuilder out=new StringBuilder("Você sabe o que é "+r.title+" e por que esse assunto merece atenção? Hoje, no IA Atlas, vamos entender essa história de um jeito simples, do começo aos pontos mais importantes. ");
+  int n=Math.min(ss.size(),18),a=Math.max(2,n/3),b=Math.max(a+1,(n*2)/3);
+  for(int i=0;i<n;i++){if(i==a)out.append("Mas existe outro detalhe importante: ");if(i==b)out.append("E é justamente aqui que tudo se conecta: ");out.append(ss.get(i)).append(' ');}
+  out.append("Agora você conhece os principais pontos sobre ").append(r.title).append(". Entender esses fatos ajuda a separar informação de especulação e a enxergar o tema com mais clareza. Acompanhe o IA Atlas para descobrir novas histórias e explicações.");
+  return out.toString().replaceAll("\\s+"," ").trim();
+ }
 }
