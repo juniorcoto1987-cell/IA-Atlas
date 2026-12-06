@@ -338,51 +338,86 @@ public final class VideoExporter {
     private static void drawFrame(Canvas c, Paint p, String title, String narration, int captionColor,
                                   float phase, float audioProgress, boolean speaking,
                                   java.util.List<Bitmap> topicImages, long secondsElapsed) {
-        // Cada foto real permanece cerca de 3,5 segundos; depois troca para a próxima.
-        if (topicImages != null && !topicImages.isEmpty()) {
-            int imageIndex = (int)(secondsElapsed / 4L) % topicImages.size();
-            Bitmap photo = topicImages.get(imageIndex);
-            if (photo != null && !photo.isRecycled()) {
-                Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-                float scale = Math.max((float)W / photo.getWidth(), (float)H / photo.getHeight());
-                float dw = photo.getWidth() * scale, dh = photo.getHeight() * scale;
-                RectF dst = new RectF((W-dw)/2f, (H-dh)/2f, (W+dw)/2f, (H+dh)/2f);
-                c.drawBitmap(photo, null, dst, photoPaint);
-                p.setShader(new LinearGradient(0,0,0,H,Color.argb(35,0,0,0),Color.argb(175,0,0,0),Shader.TileMode.CLAMP));
-                c.drawRect(0,0,W,H,p); p.setShader(null);
-            }
-        } else {
-            p.setShader(new LinearGradient(0, 0, 0, H, Color.rgb(5,12,35), Color.rgb(24,78,132), Shader.TileMode.CLAMP));
-            c.drawRect(0,0,W,H,p); p.setShader(null);
-            p.setColor(Color.WHITE);
-            for (int i=0;i<65;i++) c.drawCircle((i*83f)%W,(i*47f)%H,i%4==0?2:1,p);
-            String lower = title.toLowerCase(java.util.Locale.ROOT);
-            boolean iss = lower.contains("estação espacial") || lower.contains("estacao espacial") || lower.contains("iss");
-            boolean starlink = lower.contains("starlink") || lower.contains("satélite") || lower.contains("satelite") || lower.contains("spacex");
-            p.setColor(Color.rgb(35,100,165)); c.drawCircle(W*.70f,H*.39f,145,p);
-            p.setColor(Color.rgb(70,175,220)); c.drawCircle(W*.68f,H*.37f,138,p);
-            p.setColor(Color.rgb(30,65,110)); c.drawCircle(W*.76f,H*.34f,42,p);
-            float x = 55 + phase * 370;
-            float y = H * .36f + (float)Math.sin(phase * Math.PI * 2) * 28;
-            if (iss) drawStation(c,p,x,y);
-            else if (starlink) drawSatellite(c,p,x,y);
-            else drawRocket(c,p,x,y);
+        // Linguagem visual de documentário animado: céu noturno, cartões, mapas,
+        // linhas de tempo e ilustrações vetoriais em movimento. Fotos entram como apoio.
+        c.drawColor(Color.rgb(5, 9, 27));
+        p.setShader(new LinearGradient(0,0,0,H,Color.rgb(5,10,31),Color.rgb(22,30,65),Shader.TileMode.CLAMP));
+        c.drawRect(0,0,W,H,p); p.setShader(null);
+        p.setColor(Color.argb(150,255,255,255));
+        for(int i=0;i<100;i++){
+            float sx=(i*83f+secondsElapsed*(i%3+1)*1.7f)%W;
+            float sy=(i*47f)%H;
+            c.drawCircle(sx,sy,i%5==0?2.2f:1.1f,p);
         }
+        // Título editorial e selo da série
+        p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        p.setColor(Color.rgb(255,194,30)); p.setTextSize(29);
+        drawWrappedText(c,p,title.toUpperCase(java.util.Locale.ROOT),W/2f,112,W-54,34);
+        p.setColor(Color.WHITE); p.setTextSize(13); p.setLetterSpacing(0.12f);
+        c.drawText("IA ATLAS  •  DOCUMENTÁRIO",W/2f, forty(),p);
+        p.setLetterSpacing(0f);
 
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setColor(Color.WHITE); p.setTextSize(28); p.setFakeBoldText(true);
-        c.drawText("IA ATLAS", W/2f, 72, p);
-        p.setFakeBoldText(false); p.setTextSize(17);
-        c.drawText("IMAGENS REAIS • " + title.toUpperCase(java.util.Locale.ROOT), W/2f, 108, p);
-
-        p.setColor(Color.argb(215,3,8,24)); c.drawRoundRect(18,H-176,W-18,H-24,18,18,p);
-        p.setColor(captionColor); p.setTextSize(24); p.setFakeBoldText(true);
-        String caption = speaking ? captionAt(narration, audioProgress) : "Continue acompanhando o IA Atlas";
-        drawWrappedText(c,p,caption,W/2f,H-118,W-60,31);
-        p.setFakeBoldText(false);
-        p.setColor(Color.WHITE); p.setTextSize(15);
-        c.drawText("IA ATLAS • CONHECIMENTO EM MOVIMENTO", W/2f, H-42, p);
+        // Cena muda em intervalos curtos, com movimentos independentes da legenda.
+        int scene=(int)(secondsElapsed/7L)%4;
+        float bob=(float)Math.sin(secondsElapsed*0.8)*10f;
+        if(scene==0){
+            // Globo/planeta com órbita e objeto em movimento
+            p.setColor(Color.rgb(25,65,112)); c.drawCircle(W*.50f,H*.43f,132,p);
+            p.setColor(Color.rgb(35,125,177)); c.drawCircle(W*.47f,H*.41f,119,p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(Color.argb(180,90,210,245));
+            c.drawOval(W*.17f,H*.31f,W*.83f,H*.55f,p); p.setStyle(Paint.Style.FILL);
+            float x=W*(.18f+.64f*((secondsElapsed%7)/7f));
+            drawRocket(c,p,x,H*.42f+bob);
+        } else if(scene==1){
+            // Cartão de mapa estilizado com rota pontilhada
+            p.setColor(Color.rgb(32,48,76)); c.drawRoundRect(38,H*.27f,W-38,H*.61f,22,22,p);
+            p.setColor(Color.rgb(62,88,116)); p.setStrokeWidth(2);
+            for(int i=0;i<5;i++) c.drawLine(55,H*(.31f+i*.065f),W-55,H*(.31f+i*.065f),p);
+            for(int i=0;i<5;i++) c.drawLine(70+i*85,H*.29f,70+i*85,H*.59f,p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(5); p.setColor(Color.rgb(255,190,25));
+            Path route=new Path(); route.moveTo(75,H*.53f); route.cubicTo(145,H*.30f,285,H*.59f,405,H*.36f); c.drawPath(route,p); p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.WHITE); c.drawCircle(75,H*.53f,7,p); c.drawCircle(405,H*.36f,7,p);
+        } else if(scene==2){
+            // Linha do tempo e marcos animados
+            p.setColor(Color.rgb(28,43,70)); c.drawRoundRect(32,H*.32f,W-32,H*.57f,20,20,p);
+            p.setColor(Color.rgb(255,194,30)); p.setStrokeWidth(5); c.drawLine(65,H*.45f,W-65,H*.45f,p);
+            for(int i=0;i<4;i++){float x=75+i*110;p.setColor(Color.WHITE);c.drawCircle(x,H*.45f,11,p);p.setColor(Color.rgb(255,194,30));c.drawCircle(x,H*.45f,6,p);}
+            p.setColor(Color.WHITE);p.setTextSize(15);p.setTextAlign(Paint.Align.CENTER);
+            c.drawText("ORIGEM",75,H*.39f,p);c.drawText("DESCOBERTA",185,H*.53f,p);
+            c.drawText("MUDANÇA",295,H*.39f,p);c.drawText("HOJE",405,H*.53f,p);
+        } else {
+            // Painel de dados com barras em movimento
+            p.setColor(Color.rgb(24,39,67)); c.drawRoundRect(42,H*.29f,W-42,H*.62f,20,20,p);
+            for(int i=0;i<5;i++){float bh=55+(float)Math.abs(Math.sin(secondsElapsed*.7+i))*130;
+                p.setColor(i==3?Color.rgb(255,190,25):Color.rgb(52,150,205));
+                c.drawRoundRect(78+i*72,H*.57f-bh,118+i*72,H*.57f,8,8,p);}
+            p.setColor(Color.WHITE);p.setTextSize(17);p.setTextAlign(Paint.Align.CENTER);
+            c.drawText("ENTENDA OS FATOS",W/2f,H*.35f,p);
+        }
+        // Uma imagem contextual pode aparecer em moldura editorial, sem dominar a cena.
+        if(topicImages!=null&&!topicImages.isEmpty()&&scene==3){
+            Bitmap photo=topicImages.get((int)(secondsElapsed/7L)%topicImages.size());
+            if(photo!=null&&!photo.isRecycled()){
+                RectF dst=new RectF(W*.60f,H*.40f,W*.91f,H*.55f);
+                p.setColor(Color.WHITE);c.drawRoundRect(dst,10,10,p);
+                RectF inner=new RectF(dst.left+4,dst.top+4,dst.right-4,dst.bottom-4);
+                c.save();Path clip=new Path();clip.addRoundRect(inner,7,7,Path.Direction.CW);c.clipPath(clip);
+                c.drawBitmap(photo,null,inner,new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));c.restore();
+            }
+        }
+        // Faixa inferior de legenda no estilo do vídeo de referência.
+        p.setColor(Color.argb(235,5,9,24)); c.drawRect(0,H-205,W,H,p);
+        p.setColor(Color.rgb(255,194,30)); c.drawRect(0,H-205,W,H-199,p);
+        p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        p.setColor(captionColor); p.setTextSize(27);
+        String caption=speaking?captionAt(narration,audioProgress):"ACOMPANHE A HISTÓRIA";
+        drawWrappedText(c,p,caption,W/2f,H-115,W-48,33);
+        p.setColor(Color.WHITE);p.setTextSize(13);p.setTextAlign(Paint.Align.CENTER);
+        c.drawText("INFORMAÇÃO • HISTÓRIA • CURIOSIDADES",W/2f,H-27,p);
+        p.setTypeface(Typeface.DEFAULT);
     }
+
+    private static float forty(){ return 145f; }
 
     private static void drawSatellite(Canvas c, Paint p, float x, float y) {
         p.setColor(Color.LTGRAY); c.drawRoundRect(x-24,y-17,x+24,y+17,5,5,p);
