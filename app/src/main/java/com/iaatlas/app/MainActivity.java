@@ -1,6 +1,11 @@
 package com.iaatlas.app;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.os.Build;
+import java.io.OutputStream;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.speech.tts.TextToSpeech;
@@ -317,10 +322,26 @@ public class MainActivity extends Activity {
                                     Toast.LENGTH_LONG).show();
                                 return;
                             }
-                            status.setText("MP4 com narração salvo em:\n" + file.getAbsolutePath());
-                            Toast.makeText(MainActivity.this,
-                                "Vídeo MP4 com narração e legendas criado!",
-                                Toast.LENGTH_LONG).show();
+                            status.setText("Vídeo criado. Copiando para Downloads...");
+                            new Thread(() -> {
+                                try {
+                                    String saved = copyVideoToDownloads(file);
+                                    runOnUiThread(() -> {
+                                        status.setText("VÍDEO SALVO EM DOWNLOADS:\n" + saved);
+                                        Toast.makeText(MainActivity.this,
+                                            "Vídeo salvo na pasta Downloads/IA Atlas!",
+                                            Toast.LENGTH_LONG).show();
+                                    });
+                                } catch (Exception copyError) {
+                                    runOnUiThread(() -> {
+                                        status.setText("MP4 criado, mas não foi possível copiar para Downloads: " +
+                                            copyError.getMessage() + "\nArquivo original: " + file.getAbsolutePath());
+                                        Toast.makeText(MainActivity.this,
+                                            "Vídeo criado; cópia para Downloads falhou.",
+                                            Toast.LENGTH_LONG).show();
+                                    });
+                                }
+                            }, "ia-atlas-save-downloads").start();
                         });
                 });
             }
@@ -331,6 +352,52 @@ public class MainActivity extends Activity {
         });
         int result = tts.synthesizeToFile(generatedScript, null, narrationFile, utteranceId);
         if (result != TextToSpeech.SUCCESS) status.setText("Falha ao iniciar a síntese da narração.");
+    }
+
+    // Copia o MP4 para uma pasta pública visível no gerenciador de arquivos.
+    private String copyVideoToDownloads(File source) throws java.io.IOException {
+        String displayName = "IA_Atlas_" + System.currentTimeMillis() + ".mp4";
+        if (Build.VERSION.SDK_INT >= 29) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, displayName);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/IA Atlas");
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new java.io.IOException("O Android não criou o arquivo em Downloads.");
+            boolean completed = false;
+            try (OutputStream out = getContentResolver().openOutputStream(uri);
+                 java.io.InputStream in = new java.io.FileInputStream(source)) {
+                if (out == null) throw new java.io.IOException("Não foi possível abrir o destino em Downloads.");
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+                ContentValues done = new ContentValues();
+                done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(uri, done, null, null);
+                completed = true;
+                return "Downloads/IA Atlas/" + displayName;
+            } finally {
+                if (!completed) getContentResolver().delete(uri, null, null);
+            }
+        } else {
+            File folder = new File(Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS), "IA Atlas");
+            if (!folder.exists() && !folder.mkdirs())
+                throw new java.io.IOException("Não foi possível criar Downloads/IA Atlas.");
+            File destination = new File(folder, displayName);
+            try (java.io.InputStream in = new java.io.FileInputStream(source);
+                 OutputStream out = new java.io.FileOutputStream(destination)) {
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+            }
+            android.media.MediaScannerConnection.scanFile(this,
+                new String[]{destination.getAbsolutePath()}, new String[]{"video/mp4"}, null);
+            return destination.getAbsolutePath();
+        }
     }
 
     private void researchAndGenerate() {
