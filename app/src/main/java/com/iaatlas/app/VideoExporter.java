@@ -40,7 +40,7 @@ public final class VideoExporter {
                 Canvas canvas = new Canvas(bitmap);
                 Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
                 long pts = 0;
-
+                boolean eos = false;
                 for (int frame = 0; frame < frames; frame++) {
                     int inputIndex = encoder.dequeueInputBuffer(10000);
                     if (inputIndex < 0) throw new Exception("O codificador de vídeo não liberou o buffer.");
@@ -51,19 +51,26 @@ public final class VideoExporter {
                     int[] pixels = new int[width * height];
                     bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
                     argbToI420(pixels, width, height, input);
-                    long timeUs = frame * 1_000_000L / fps;
-                    encoder.queueInputBuffer(inputIndex, 0, width * height * 3 / 2, timeUs, 0);
-                    pts = timeUs;
-                    while (drain(encoder, muxer, info, false, track, muxerStarted) == 1) {
-                        if (!muxerStarted) { track = muxerTrack(encoder, muxer); muxerStarted = true; }
-                    }
-                    if (!muxerStarted && encoder.getOutputFormat() != null) {
-                        // Track creation is performed when the encoder signals format change.
+                    pts = frame * 1_000_000L / fps;
+                    encoder.queueInputBuffer(inputIndex, 0, width * height * 3 / 2, pts, 0);
+                    while (true) {
+                        int out = encoder.dequeueOutputBuffer(info, 0);
+                        if (out == MediaCodec.INFO_TRY_AGAIN_LATER) break;
+                        if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            track = muxer.addTrack(encoder.getOutputFormat());
+                            muxer.start(); muxerStarted = true;
+                        } else if (out >= 0) {
+                            ByteBuffer data = encoder.getOutputBuffer(out);
+                            if (data != null && info.size > 0 && muxerStarted) {
+                                data.position(info.offset); data.limit(info.offset + info.size);
+                                muxer.writeSampleData(track, data, info);
+                            }
+                            encoder.releaseOutputBuffer(out, false);
+                        }
                     }
                 }
                 int endIndex = encoder.dequeueInputBuffer(10000);
                 if (endIndex >= 0) encoder.queueInputBuffer(endIndex, 0, 0, pts + 1_000_000L / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
-                boolean eos = false;
                 while (!eos) {
                     int out = encoder.dequeueOutputBuffer(info, 10000);
                     if (out == MediaCodec.INFO_TRY_AGAIN_LATER) continue;
@@ -93,22 +100,6 @@ public final class VideoExporter {
             }
         }).start();
     }
-
-    // The encoder is drained on every frame; format change starts the muxer.
-    private static int drain(MediaCodec codec, MediaMuxer muxer, MediaCodec.BufferInfo info, boolean end, int track, boolean started) throws Exception {
-        int out = codec.dequeueOutputBuffer(info, 0);
-        if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) return 1;
-        if (out >= 0) {
-            ByteBuffer data = codec.getOutputBuffer(out);
-            if (data != null && info.size > 0 && started) {
-                data.position(info.offset); data.limit(info.offset + info.size);
-                muxer.writeSampleData(track, data, info);
-            }
-            codec.releaseOutputBuffer(out, false);
-        }
-        return 0;
-    }
-    private static int muxerTrack(MediaCodec codec, MediaMuxer muxer) { return -1; }
 
     private static void drawFrame(Canvas c, Paint p, int w, int h, String title, int caption, float phase) {
         p.setShader(new LinearGradient(0, 0, 0, h, Color.rgb(5, 12, 35), Color.rgb(24, 78, 132), Shader.TileMode.CLAMP));
