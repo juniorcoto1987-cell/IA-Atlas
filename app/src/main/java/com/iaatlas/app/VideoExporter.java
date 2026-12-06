@@ -236,7 +236,8 @@ public final class VideoExporter {
                     muxer.start(); started = true;
                 } else if (out >= 0) {
                     ByteBuffer data = codec.getOutputBuffer(out);
-                    if (data != null && info.size > 0 && started) {
+                    if (data != null && info.size > 0 && started &&
+                        (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                         data.position(info.offset); data.limit(info.offset + info.size);
                         muxer.writeSampleData(track, data, info);
                     }
