@@ -31,7 +31,9 @@ public final class VideoExporter {
                 finalFile = new File(dir, "IA_Atlas_" + id + ".mp4");
 
                 encodeAudio(wav, wavInfo, aacFile);
-                renderVideo(title, narration, seconds, audioUs, captionColor, silentVideo);
+                java.util.List<Bitmap> topicImages = ImageBankService.downloadTopicImages(title, 8);
+                renderVideo(title, narration, seconds, audioUs, captionColor, silentVideo, topicImages);
+                for (Bitmap image : topicImages) if (image != null && !image.isRecycled()) image.recycle();
                 muxTracks(silentVideo, aacFile, finalFile);
                 if (!finalFile.isFile() || finalFile.length() < 2048)
                     throw new IOException("O MP4 final ficou incompleto.");
@@ -195,7 +197,7 @@ public final class VideoExporter {
     }
 
     private static void renderVideo(String title, String narration, int seconds, long audioUs,
-                                    int captionColor, File output) throws Exception {
+                                    int captionColor, File output, java.util.List<Bitmap> topicImages) throws Exception {
         MediaFormat fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, W, H);
         fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar);
         fmt.setInteger(MediaFormat.KEY_BIT_RATE, 1500000);
@@ -237,7 +239,7 @@ public final class VideoExporter {
                 in.clear();
                 long pts = frame * 1000000L / FPS;
                 float progress = audioUs <= 0 ? 0f : Math.min(1f, pts / (float)audioUs);
-                drawFrame(canvas, p, title, narration, captionColor, frame / (float)frames, progress, pts < audioUs);
+                drawFrame(canvas, p, title, narration, captionColor, frame / (float)frames, progress, pts < audioUs, topicImages, pts / 1000000L);
                 int[] pixels = new int[W * H];
                 bitmap.getPixels(pixels, 0, W, 0, 0, W, H);
                 argbToI420(pixels, W, H, in);
@@ -334,23 +336,38 @@ public final class VideoExporter {
     }
 
     private static void drawFrame(Canvas c, Paint p, String title, String narration, int captionColor,
-                                  float phase, float audioProgress, boolean speaking) {
-        p.setShader(new LinearGradient(0, 0, 0, H, Color.rgb(5,12,35), Color.rgb(24,78,132), Shader.TileMode.CLAMP));
-        c.drawRect(0,0,W,H,p); p.setShader(null);
-        p.setColor(Color.WHITE);
-        for (int i=0;i<65;i++) c.drawCircle((i*83f)%W,(i*47f)%H,i%4==0?2:1,p);
-
-        String lower = title.toLowerCase(java.util.Locale.ROOT);
-        boolean iss = lower.contains("estação espacial") || lower.contains("estacao espacial") || lower.contains("iss");
-        boolean starlink = lower.contains("starlink") || lower.contains("satélite") || lower.contains("satelite") || lower.contains("spacex");
-        p.setColor(Color.rgb(35,100,165)); c.drawCircle(W*.70f,H*.39f,145,p);
-        p.setColor(Color.rgb(70,175,220)); c.drawCircle(W*.68f,H*.37f,138,p);
-        p.setColor(Color.rgb(30,65,110)); c.drawCircle(W*.76f,H*.34f,42,p);
-        float x = 55 + phase * 370;
-        float y = H * .36f + (float)Math.sin(phase * Math.PI * 2) * 28;
-        if (iss) drawStation(c,p,x,y);
-        else if (starlink) drawSatellite(c,p,x,y);
-        else drawRocket(c,p,x,y);
+                                  float phase, float audioProgress, boolean speaking,
+                                  java.util.List<Bitmap> topicImages, long secondsElapsed) {
+        // Cada foto real permanece cerca de 3,5 segundos; depois troca para a próxima.
+        if (topicImages != null && !topicImages.isEmpty()) {
+            int imageIndex = (int)(secondsElapsed / 4L) % topicImages.size();
+            Bitmap photo = topicImages.get(imageIndex);
+            if (photo != null && !photo.isRecycled()) {
+                Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                float scale = Math.max((float)W / photo.getWidth(), (float)H / photo.getHeight());
+                float dw = photo.getWidth() * scale, dh = photo.getHeight() * scale;
+                RectF dst = new RectF((W-dw)/2f, (H-dh)/2f, (W+dw)/2f, (H+dh)/2f);
+                c.drawBitmap(photo, null, dst, photoPaint);
+                p.setShader(new LinearGradient(0,0,0,H,Color.argb(35,0,0,0),Color.argb(175,0,0,0),Shader.TileMode.CLAMP));
+                c.drawRect(0,0,W,H,p); p.setShader(null);
+            }
+        } else {
+            p.setShader(new LinearGradient(0, 0, 0, H, Color.rgb(5,12,35), Color.rgb(24,78,132), Shader.TileMode.CLAMP));
+            c.drawRect(0,0,W,H,p); p.setShader(null);
+            p.setColor(Color.WHITE);
+            for (int i=0;i<65;i++) c.drawCircle((i*83f)%W,(i*47f)%H,i%4==0?2:1,p);
+            String lower = title.toLowerCase(java.util.Locale.ROOT);
+            boolean iss = lower.contains("estação espacial") || lower.contains("estacao espacial") || lower.contains("iss");
+            boolean starlink = lower.contains("starlink") || lower.contains("satélite") || lower.contains("satelite") || lower.contains("spacex");
+            p.setColor(Color.rgb(35,100,165)); c.drawCircle(W*.70f,H*.39f,145,p);
+            p.setColor(Color.rgb(70,175,220)); c.drawCircle(W*.68f,H*.37f,138,p);
+            p.setColor(Color.rgb(30,65,110)); c.drawCircle(W*.76f,H*.34f,42,p);
+            float x = 55 + phase * 370;
+            float y = H * .36f + (float)Math.sin(phase * Math.PI * 2) * 28;
+            if (iss) drawStation(c,p,x,y);
+            else if (starlink) drawSatellite(c,p,x,y);
+            else drawRocket(c,p,x,y);
+        }
 
         p.setTextAlign(Paint.Align.CENTER);
         p.setColor(Color.WHITE); p.setTextSize(28); p.setFakeBoldText(true);
