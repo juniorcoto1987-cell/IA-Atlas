@@ -31,7 +31,7 @@ public final class VideoExporter {
                 finalFile = new File(dir, "IA_Atlas_" + id + ".mp4");
 
                 encodeAudio(wav, wavInfo, aacFile);
-                java.util.List<Bitmap> topicImages = ImageBankService.downloadTopicImages(title, 8);
+                java.util.List<Bitmap> topicImages = ImageBankService.downloadTopicImages(title, narration, 8);
                 renderVideo(title, narration, seconds, audioUs, captionColor, silentVideo, topicImages);
                 for (Bitmap image : topicImages) if (image != null && !image.isRecycled()) image.recycle();
                 muxTracks(silentVideo, aacFile, finalFile);
