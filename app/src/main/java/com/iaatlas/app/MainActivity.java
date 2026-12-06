@@ -1,0 +1,162 @@
+package com.iaatlas.app;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.graphics.Color;
+import android.speech.tts.TextToSpeech;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.*;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private EditText topic;
+    private Spinner duration;
+    private RadioGroup captionColor;
+    private TextView status;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private PreviewView preview;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(Color.rgb(10, 15, 35));
+        getWindow().setNavigationBarColor(Color.rgb(10, 15, 35));
+        tts = new TextToSpeech(this, result -> {
+            if (result == TextToSpeech.SUCCESS) {
+                int lang = tts.setLanguage(new Locale("pt", "BR"));
+                ttsReady = lang != TextToSpeech.LANG_MISSING_DATA &&
+                           lang != TextToSpeech.LANG_NOT_SUPPORTED;
+            }
+        });
+        buildScreen();
+    }
+
+    private void buildScreen() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20), dp(22), dp(20), dp(18));
+        root.setBackgroundColor(Color.rgb(10, 15, 35));
+
+        TextView brand = new TextView(this);
+        brand.setText("IA ATLAS");
+        brand.setTextColor(Color.WHITE);
+        brand.setTextSize(26);
+        brand.setGravity(Gravity.CENTER);
+        brand.setTypeface(null, 1);
+        root.addView(brand, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Seu documentário começa com uma ideia");
+        subtitle.setTextColor(Color.LTGRAY);
+        subtitle.setGravity(Gravity.CENTER);
+        root.addView(subtitle);
+
+        preview = new PreviewView(this);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        previewParams.setMargins(0, dp(18), 0, dp(18));
+        root.addView(preview, previewParams);
+
+        TextView topicLabel = label("ASSUNTO DO VÍDEO");
+        root.addView(topicLabel);
+        topic = new EditText(this);
+        topic.setSingleLine(true);
+        topic.setTextColor(Color.WHITE);
+        topic.setHintTextColor(Color.GRAY);
+        topic.setHint("Ex.: Como surgiu o universo?");
+        topic.setPadding(dp(12), 0, dp(12), 0);
+        topic.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.CYAN));
+        root.addView(topic, new LinearLayout.LayoutParams(-1, dp(50)));
+
+        root.addView(label("DURAÇÃO"));
+        duration = new Spinner(this);
+        String[] durations = {"1 minuto", "2 minutos", "3 minutos"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+            android.R.layout.simple_spinner_dropdown_item, durations);
+        duration.setAdapter(adapter);
+        root.addView(duration, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        root.addView(label("COR DA LEGENDA (NA PARTE INFERIOR)"));
+        captionColor = new RadioGroup(this);
+        captionColor.setOrientation(RadioGroup.HORIZONTAL);
+        RadioButton yellow = new RadioButton(this);
+        yellow.setText("Amarela");
+        yellow.setTextColor(Color.WHITE);
+        yellow.setId(View.generateViewId());
+        RadioButton white = new RadioButton(this);
+        white.setText("Branca");
+        white.setTextColor(Color.WHITE);
+        white.setId(View.generateViewId());
+        captionColor.addView(yellow);
+        captionColor.addView(white);
+        yellow.setChecked(true);
+        root.addView(captionColor);
+
+        Button previewButton = new Button(this);
+        previewButton.setText("CRIAR PRÉVIA ANIMADA");
+        root.addView(previewButton, new LinearLayout.LayoutParams(-1, dp(52)));
+        previewButton.setOnClickListener(v -> createPreview());
+
+        Button voiceButton = new Button(this);
+        voiceButton.setText("TESTAR NARRAÇÃO EM PORTUGUÊS");
+        root.addView(voiceButton, new LinearLayout.LayoutParams(-1, dp(50)));
+        voiceButton.setOnClickListener(v -> speakSample());
+
+        status = new TextView(this);
+        status.setTextColor(Color.LTGRAY);
+        status.setText("Projeto inicial • prévia visual e teste de voz");
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, dp(10), 0, 0);
+        root.addView(status);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        setContentView(scroll);
+    }
+
+    private TextView label(String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(Color.rgb(130, 210, 255));
+        view.setTextSize(12);
+        view.setPadding(0, dp(12), 0, dp(4));
+        return view;
+    }
+
+    private void createPreview() {
+        String subject = topic.getText().toString().trim();
+        if (subject.isEmpty()) {
+            topic.setError("Digite o assunto do vídeo");
+            return;
+        }
+        int minutes = duration.getSelectedItemPosition() + 1;
+        boolean yellow = captionColor.getCheckedRadioButtonId() ==
+            ((RadioButton) captionColor.getChildAt(0)).getId();
+        preview.setCaptionStyle(yellow ? Color.YELLOW : Color.WHITE);
+        preview.setSubject(subject);
+        status.setText("Prévia animada iniciada • " + minutes +
+            " minuto(s) • legenda " + (yellow ? "amarela" : "branca"));
+    }
+
+    private void speakSample() {
+        String subject = topic.getText().toString().trim();
+        if (subject.isEmpty()) subject = "Bem-vindo ao IA Atlas. Vamos criar um documentário.";
+        if (!ttsReady) {
+            status.setText("A voz em português não está disponível neste aparelho.");
+            return;
+        }
+        tts.speak(subject, TextToSpeech.QUEUE_FLUSH, null, "ia_atlas_sample");
+        status.setText("Reproduzindo teste de narração em português.");
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    @Override protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); }
+        super.onDestroy();
+    }
+}
