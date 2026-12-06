@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         root.addView(subtitle);
 
         preview = new PreviewView(this);
-        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        LinearLayout.LayoutParams previewParams = new LinearLayout.LayoutParams(-1, dp(230));
         previewParams.setMargins(0, dp(18), 0, dp(18));
         root.addView(preview, previewParams);
 
