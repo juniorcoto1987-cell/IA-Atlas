@@ -353,9 +353,8 @@ public final class VideoExporter {
         p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
         p.setColor(Color.rgb(255,194,30)); p.setTextSize(29);
         drawWrappedText(c,p,title.toUpperCase(java.util.Locale.ROOT),W/2f,112,W-54,34);
-        p.setColor(Color.WHITE); p.setTextSize(13); p.setLetterSpacing(0.12f);
+        p.setColor(Color.WHITE); p.setTextSize(13);
         c.drawText("IA ATLAS  •  DOCUMENTÁRIO",W/2f, forty(),p);
-        p.setLetterSpacing(0f);
 
         // Cena muda em intervalos curtos, com movimentos independentes da legenda.
         int scene=(int)(secondsElapsed/7L)%4;
