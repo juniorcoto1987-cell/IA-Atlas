@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
     // Gera uma narração WAV curta e determinística para validar o exportador real
     // em um emulador de CI, sem depender de pacotes de voz instalados no emulador.
     private void runExportPipelineTest() {
+        final String tag = "IAAtlasVideoTest";
         try {
             String subject = "Teste de geração de vídeo IA Atlas";
             String narration = "Este é um teste real do exportador do IA Atlas. O vídeo deve conter imagem, áudio e legenda sincronizada.";
@@ -77,16 +78,43 @@ public class MainActivity extends Activity {
             if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Não foi possível criar a pasta de teste.");
             File wav = new File(dir, "teste_pipeline.wav");
             writeTestWav(wav, 4);
+            writePipelineTestResult("RUNNING\\nWAV=" + wav.getAbsolutePath());
+            android.util.Log.i(tag, "Iniciando exportação de vídeo com áudio. WAV=" + wav.getAbsolutePath());
             status.setText("Teste automático: renderizando MP4 com áudio e legendas...");
             VideoExporter.export(this, subject, narration, wav, 4, Color.YELLOW, (file, error) -> {
                 if (error != null || file == null) {
-                    status.setText("TESTE FALHOU: " + (error == null ? "erro desconhecido" : error.getMessage()));
+                    String message = "Falha na exportação: " + (error == null ? "arquivo não retornado" : error.toString());
+                    status.setText("TESTE FALHOU: " + message);
+                    android.util.Log.e(tag, message, error);
+                    writePipelineTestResult("FAIL\\n" + message);
                 } else {
+                    String message = "MP4 criado: " + file.getAbsolutePath() + " (" + file.length() + " bytes)";
                     status.setText("TESTE CONCLUÍDO: " + file.getAbsolutePath());
+                    android.util.Log.i(tag, message);
+                    writePipelineTestResult("SUCCESS\\n" + message);
                 }
             });
         } catch (Exception e) {
             status.setText("TESTE FALHOU: " + e.getMessage());
+            android.util.Log.e(tag, "Falha ao iniciar o teste de exportação.", e);
+            writePipelineTestResult("FAIL\\n" + e.toString());
+        }
+    }
+
+    private void writePipelineTestResult(String result) {
+        try {
+            File base = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
+            if (base == null) throw new java.io.IOException("Pasta externa de vídeos indisponível.");
+            File dir = new File(base, "IAAtlas");
+            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Não foi possível criar a pasta de resultado.");
+            File marker = new File(dir, "ia_atlas_video_test_result.txt");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(marker, false)) {
+                out.write(result.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.flush();
+                out.getFD().sync();
+            }
+        } catch (Exception e) {
+            android.util.Log.e("IAAtlasVideoTest", "Não foi possível gravar o resultado do teste.", e);
         }
     }
 
