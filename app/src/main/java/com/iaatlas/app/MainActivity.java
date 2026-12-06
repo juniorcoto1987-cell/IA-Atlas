@@ -185,7 +185,8 @@ public class MainActivity extends Activity {
         Button scriptButton = new Button(this);
         scriptButton.setText("GERAR ROTEIRO");
         root.addView(scriptButton, new LinearLayout.LayoutParams(-1, dp(50)));
-        scriptButton.setOnClickListener(v -> generateScript());
+        scriptButton.setText("PESQUISAR E CRIAR ROTEIRO");
+        scriptButton.setOnClickListener(v -> researchAndGenerate());
         Button researchButton = new Button(this);
         researchButton.setText("PESQUISAR NA INTERNET E MONTAR ROTEIRO");
         root.addView(researchButton, new LinearLayout.LayoutParams(-1, dp(50)));
