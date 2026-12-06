@@ -9,7 +9,7 @@ Aplicativo Android independente para criação de vídeos documentais curtos.
 - Escolha de duração: 1, 2 ou 3 minutos.
 - Escolha da cor da legenda: amarela ou branca, posicionada na parte inferior da prévia.
 - Prévia vetorial animada em quatro etapas: pista/decolagem, subida entre nuvens, viagem espacial e novos horizontes.
-- Teste de narração usando a síntese de voz do Android em português do Brasil.
+- Teste de narração usando a síntese de voz do Android em português do Brasil, configurada com tom mais grave e ritmo ligeiramente mais calmo (a voz depende das vozes instaladas no aparelho).
 
 ## O que ainda falta
 
