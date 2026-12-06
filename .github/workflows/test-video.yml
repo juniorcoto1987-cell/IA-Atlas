@@ -38,6 +38,14 @@ jobs:
           ls -l /dev/kvm
           echo "KVM habilitado para o emulador."
 
+      - name: Instalar FFmpeg para validar o MP4
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffprobe -version
+
       - name: Compilar, abrir o app e renderizar MP4 no Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
