@@ -28,6 +28,11 @@ public class MainActivity extends Activity {
                 int lang = tts.setLanguage(new Locale("pt", "BR"));
                 ttsReady = lang != TextToSpeech.LANG_MISSING_DATA &&
                            lang != TextToSpeech.LANG_NOT_SUPPORTED;
+                if (ttsReady) {
+                    // Voz um pouco mais grave e ritmo calmo, usando a voz pt-BR instalada no aparelho.
+                    tts.setPitch(0.82f);
+                    tts.setSpeechRate(0.94f);
+                }
             }
         });
         buildScreen();
@@ -99,7 +104,7 @@ public class MainActivity extends Activity {
         previewButton.setOnClickListener(v -> createPreview());
 
         Button voiceButton = new Button(this);
-        voiceButton.setText("TESTAR NARRAÇÃO EM PORTUGUÊS");
+        voiceButton.setText("TESTAR VOZ GRAVE EM PORTUGUÊS");
         root.addView(voiceButton, new LinearLayout.LayoutParams(-1, dp(50)));
         voiceButton.setOnClickListener(v -> speakSample());
 
@@ -148,7 +153,7 @@ public class MainActivity extends Activity {
             return;
         }
         tts.speak(subject, TextToSpeech.QUEUE_FLUSH, null, "ia_atlas_sample");
-        status.setText("Reproduzindo teste de narração em português.");
+        status.setText("Reproduzindo voz pt-BR com tom mais grave.");
     }
 
     private int dp(int value) {
