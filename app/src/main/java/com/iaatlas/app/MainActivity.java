@@ -51,9 +51,10 @@ public class MainActivity extends Activity {
                                 continue;
                             String country = voiceLocale.getCountry();
                             if (!"BR".equalsIgnoreCase(country) && !country.isEmpty()) continue;
-                            int score = candidate.getQuality() * 10;
+                            int score = candidate.getQuality() * 100;
                             if ("BR".equalsIgnoreCase(country)) score += 10000;
-                            if (candidate.isNetworkConnectionRequired()) score += 1;
+                            // Prioriza vozes neurais/de rede, geralmente mais naturais que a voz local básica.
+                            if (candidate.isNetworkConnectionRequired()) score += 50000;
                             if (score > bestScore) {
                                 bestScore = score;
                                 bestVoice = candidate;
@@ -61,8 +62,8 @@ public class MainActivity extends Activity {
                         }
                     }
                     if (bestVoice != null) tts.setVoice(bestVoice);
-                    tts.setPitch(1.0f);
-                    tts.setSpeechRate(0.98f);
+                    tts.setPitch(0.96f);
+                    tts.setSpeechRate(0.93f);
                 }
             }
         });
@@ -238,7 +239,7 @@ public class MainActivity extends Activity {
 
         status = new TextView(this);
         status.setTextColor(Color.LTGRAY);
-        status.setText("Projeto inicial • prévia visual e teste de voz");
+        status.setText("IA Atlas • imagens reais por assunto • narração pt-BR");
         status.setGravity(Gravity.CENTER);
         status.setPadding(0, dp(10), 0, 0);
         root.addView(status);
@@ -311,7 +312,7 @@ public class MainActivity extends Activity {
             @Override public void onDone(String id) {
                 if (!utteranceId.equals(id)) return;
                 runOnUiThread(() -> {
-                    status.setText("Narração salva. Renderizando vídeo com legendas...");
+                    status.setText("Buscando imagens reais do assunto e montando as cenas...");
                     VideoExporter.export(MainActivity.this, subject, generatedScript, narrationFile,
                         minutes * 60, color, (file, error) -> {
                             if (error != null || file == null) {
