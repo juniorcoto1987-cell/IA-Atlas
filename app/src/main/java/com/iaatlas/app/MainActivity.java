@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
         previewButton.setOnClickListener(v -> createPreview());
 
         Button voiceButton = new Button(this);
-        voiceButton.setText("TESTAR VOZ GRAVE EM PORTUGUÊS");
+        voiceButton.setText("TESTAR VOZ NATURAL EM PORTUGUÊS");
         root.addView(voiceButton, new LinearLayout.LayoutParams(-1, dp(50)));
         voiceButton.setOnClickListener(v -> speakSample());
 
@@ -196,7 +196,7 @@ public class MainActivity extends Activity {
             return;
         }
         tts.speak(narration, TextToSpeech.QUEUE_FLUSH, null, "ia_atlas_sample");
-        status.setText("Reproduzindo voz pt-BR com tom mais grave.");
+        status.setText("Reproduzindo voz pt-BR selecionada.");
     }
 
 
@@ -255,7 +255,9 @@ public class MainActivity extends Activity {
         String subject = topic.getText().toString().trim();
         if (subject.isEmpty()) { topic.setError("Digite o assunto do vídeo"); return; }
         String key = subject.toLowerCase(Locale.ROOT);
-        if (key.contains("starlink") || key.contains("satélite") || key.contains("satelite") || key.contains("spacex")) {
+        if (key.contains("estação espacial") || key.contains("estacao espacial") || key.contains("iss")) {
+            generatedScript = "Você já se perguntou como uma estação espacial tão grande consegue chegar ao espaço? A Estação Espacial Internacional não foi lançada inteira de uma só vez. Ela foi construída aos poucos, com módulos e equipamentos enviados separadamente por foguetes. Cada peça é colocada em órbita e, depois, se aproxima da estação para se acoplar com ajuda de sistemas automáticos e equipes treinadas. Astronautas também realizam caminhadas espaciais para instalar e conectar componentes do lado de fora. Lá em cima, a estação viaja ao redor da Terra a cerca de vinte e oito mil quilômetros por hora, dando várias voltas no planeta por dia. Seus painéis solares captam energia do Sol, enquanto sistemas especiais mantêm o ar, a água e a temperatura em condições adequadas para a tripulação. Assim, a estação funciona como um laboratório em órbita, onde cientistas fazem experiências que seriam muito difíceis na Terra. É uma construção internacional montada peça por peça no espaço.";
+        } else if (key.contains("starlink") || key.contains("satélite") || key.contains("satelite") || key.contains("spacex")) {
             generatedScript = "Você já imaginou ter internet em praticamente qualquer lugar do planeta? Essa é a proposta da Starlink, serviço de internet via satélites desenvolvido pela SpaceX. Diferente dos sistemas tradicionais, ela utiliza uma grande rede de satélites em órbita baixa da Terra. Como ficam mais próximos do planeta, o sinal pode ter menor atraso. Uma antena especial se comunica com os satélites que passam pelo céu, que encaminham os dados para estações em solo e, em alguns casos, usam enlaces a laser entre si. A rede pode ajudar comunidades rurais, embarcações e regiões onde instalar cabos é difícil. Mas há desafios: é preciso ter uma visão relativamente livre do céu, e o desempenho varia conforme a capacidade disponível em cada região. A grande quantidade de satélites também exige coordenação para reduzir riscos de colisões e impactos na observação astronômica. A Starlink mostra como a tecnologia espacial está mudando a conectividade, e essa transformação ainda está em andamento.";
         } else {
             generatedScript = "Hoje vamos entender " + subject + ". Para começar, precisamos conhecer a ideia principal e por que esse assunto é importante. Pesquisas, descobertas e novas tecnologias ajudam a transformar a maneira como entendemos esse tema. Um dos pontos mais interessantes é como diferentes fatores se conectam e afetam nosso cotidiano. Também existem desafios, limitações e perguntas que continuam sendo estudadas. Conhecer esses detalhes ajuda a separar fatos de suposições e a compreender melhor o mundo. Esse foi um resumo de " + subject + ". Continue acompanhando o IA Atlas para descobrir mais.";
