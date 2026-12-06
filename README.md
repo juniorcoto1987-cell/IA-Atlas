@@ -1,33 +1,34 @@
 # IA Atlas
 
-Aplicativo Android independente para criação de vídeos verticais curtos.
+Aplicativo Android independente para criação de vídeos documentais verticais.
 
-## Implementado no projeto
+## Recursos da versão 0.2.0
 
-- Tela inicial com assunto, duração de 1, 2 ou 3 minutos e cor de legenda.
-- Prévia vetorial animada; para Starlink/satélite/SpaceX, mostra um satélite.
-- Roteiro-base para Starlink/SpaceX e texto introdutório genérico para outros assuntos.
-- Narração de teste usando a síntese de voz pt-BR instalada no Android, com tom ajustado para mais grave.
-- Exportador MP4 vertical (480 × 854, 15 fps), com animação gráfica simples, título e identificação IA Atlas.
-- Botão no aplicativo para iniciar a exportação e informar onde o arquivo foi salvo.
-- Fluxo de GitHub Actions para compilar o APK de depuração e disponibilizá-lo como artefato da execução.
+- Campo de assunto e seletor de duração de 1 a 3 minutos.
+- Escolha de legenda amarela ou branca.
+- Roteiro específico de demonstração para Estação Espacial Internacional e Starlink; outros assuntos usam roteiro introdutório genérico.
+- Narração pt-BR pelo mecanismo de Texto para fala instalado no Android. O app seleciona uma voz pt-BR de melhor qualidade disponível e usa velocidade próxima à natural. A qualidade e naturalidade dependem da voz instalada no aparelho; TTS local não garante voz humana.
+- Exportação vertical MP4 em 480 × 854 a 15 fps.
+- O exportador converte o WAV para AAC, renderiza as cenas, desenha legendas por trechos e junta áudio e vídeo em um único MP4.
+- Cena ilustrada específica para estação espacial, satélites/Starlink e foguete genérico.
+- APK de depuração publicado como artefato do GitHub Actions.
 
-## Limitações que ainda precisam ser concluídas
+## Limitações conhecidas
 
-- O MP4 exportado nesta versão é uma animação gráfica genérica e **ainda não inclui a narração**.
-- As legendas ainda não acompanham a fala palavra por palavra.
-- Não há pesquisa automática de fontes nem roteiros factuais aprofundados para qualquer tema.
-- Não há cenas realistas específicas para cada assunto, música, capa automática, título/hashtags ou publicação no YouTube.
-- A compilação automática precisa terminar com sucesso e o APK precisa ser instalado e testado em um aparelho real.
+- As legendas são distribuídas por frases ao longo da duração do áudio; ainda não são temporizadas palavra por palavra usando alinhamento fonético.
+- As imagens são ilustrações vetoriais simples, não cenas realistas nem vídeo generativo.
+- A voz utilizada é a que o Android disponibiliza. Para voz realmente natural, instale uma voz pt-BR de alta qualidade nas configurações de Texto para fala do Android; o aplicativo não baixa nem compra uma voz.
+- Os roteiros de demonstração são locais e limitados; não há pesquisa automática na internet, citações, música, capa ou publicação no YouTube.
+- O funcionamento do MP4 com áudio precisa de teste no aparelho físico, pois codificadores de mídia variam entre fabricantes.
 
 ## Compilar
 
-O workflow **Android APK** executa `gradle :app:assembleDebug` em cada envio para a branch `main` e em execução manual. Quando a execução terminar, o APK estará no artefato `IA-Atlas-debug` da aba Actions do GitHub.
+O workflow **Android APK** executa `gradle --no-daemon :app:assembleDebug` em cada envio para a branch `main`. O APK aparece como artefato `IA-Atlas-debug` na execução do GitHub Actions.
 
-Também é possível abrir o projeto no Android Studio com Android Gradle Plugin 8.7.3, JDK 17 e SDK Android 35.
+Abra o projeto no Android Studio com JDK 17, Android Gradle Plugin 8.7.3 e SDK Android 35.
 
 ## Diretrizes
 
 - Manter este projeto separado do Atlas-mobile1, que é o projeto de arbitragem.
 - Priorizar processamento local e ferramentas gratuitas.
-- Não prometer clonagem de voz, pesquisa ou geração ilimitada sem que essas funções estejam implementadas.
+- Não prometer geração ilimitada nem clonagem de voz.
