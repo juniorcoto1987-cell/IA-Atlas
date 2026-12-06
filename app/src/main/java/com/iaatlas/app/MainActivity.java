@@ -3,7 +3,7 @@ package com.iaatlas.app;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
-import android.speech.tts.TextToSpeech;
+import android.speech.tts.TextToSpeech;\nimport android.speech.tts.UtteranceProgressListener;\nimport android.os.Environment;\nimport java.io.File;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -176,23 +176,55 @@ public class MainActivity extends Activity {
     }
 
 
-    private void exportVideo() {
+        private void exportVideo() {
         String subject = topic.getText().toString().trim();
         if (subject.isEmpty()) { topic.setError("Digite o assunto do vídeo"); return; }
         if (generatedScript.isEmpty()) generateScript();
+        if (!ttsReady) {
+            status.setText("Instale uma voz em português nas configurações do Android para gerar a narração.");
+            return;
+        }
         int minutes = duration.getSelectedItemPosition() + 1;
         boolean yellow = captionColor.getCheckedRadioButtonId() ==
             ((RadioButton) captionColor.getChildAt(0)).getId();
         int color = yellow ? Color.YELLOW : Color.WHITE;
-        status.setText("Renderizando MP4 vertical. Aguarde; o processo pode demorar.");
-        VideoExporter.export(this, subject, minutes * 60, color, (file, error) -> {
-            if (error != null || file == null) {
-                status.setText("Falha ao exportar: " + (error == null ? "erro desconhecido" : error.getMessage()));
-                return;
+        File audioDir = new File(getExternalFilesDir(Environment.DIRECTORY_MUSIC), "IAAtlas");
+        if (!audioDir.exists() && !audioDir.mkdirs()) {
+            status.setText("Não foi possível criar a pasta de áudio.");
+            return;
+        }
+        File narrationFile = new File(audioDir, "narracao_" + System.currentTimeMillis() + ".wav");
+        status.setText("Gerando narração em português e preparando o vídeo...");
+        String utteranceId = "ia_atlas_export_" + System.currentTimeMillis();
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) {}
+            @Override public void onDone(String id) {
+                if (!utteranceId.equals(id)) return;
+                runOnUiThread(() -> {
+                    status.setText("Narração salva. Renderizando vídeo com legendas...");
+                    VideoExporter.export(MainActivity.this, subject, generatedScript,
+                        minutes * 60, color, (file, error) -> {
+                            if (error != null || file == null) {
+                                status.setText("Falha ao exportar vídeo: " +
+                                    (error == null ? "erro desconhecido" : error.getMessage()) +
+                                    " • Áudio: " + narrationFile.getAbsolutePath());
+                                return;
+                            }
+                            status.setText("Vídeo: " + file.getAbsolutePath() +
+                                "\\nNarração WAV: " + narrationFile.getAbsolutePath());
+                            Toast.makeText(MainActivity.this,
+                                "Vídeo e narração criados. A narração WAV está separada do MP4.",
+                                Toast.LENGTH_LONG).show();
+                        });
+                });
             }
-            status.setText("MP4 salvo em: " + file.getAbsolutePath());
-            Toast.makeText(this, "Vídeo MP4 criado na pasta IAAtlas", Toast.LENGTH_LONG).show();
+            @Override public void onError(String id) {
+                if (utteranceId.equals(id)) runOnUiThread(() ->
+                    status.setText("Não foi possível gerar o arquivo de narração."));
+            }
         });
+        int result = tts.synthesizeToFile(generatedScript, null, narrationFile, utteranceId);
+        if (result != TextToSpeech.SUCCESS) status.setText("Falha ao iniciar a síntese da narração.");
     }
 
     private void generateScript() {
