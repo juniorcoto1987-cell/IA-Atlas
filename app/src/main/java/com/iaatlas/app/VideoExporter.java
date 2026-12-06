@@ -101,89 +101,73 @@ public final class VideoExporter {
         fmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
         fmt.setInteger(MediaFormat.KEY_BIT_RATE, 96000);
         fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
-
         MediaCodec codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
         MediaMuxer muxer = new MediaMuxer(output.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-        boolean started = false, eos = false;
+        boolean muxerStarted = false;
+        boolean inputDone = false;
+        boolean outputDone = false;
         int track = -1;
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         try (RandomAccessFile raf = new RandomAccessFile(wavFile, "r")) {
             codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
             codec.start();
             raf.seek(wav.dataOffset);
-            long remain = wav.dataSize, framesQueued = 0;
+            long remain = wav.dataSize;
+            long framesQueued = 0;
             int bytesPerFrame = wav.channels * 2;
             byte[] chunk = new byte[8192];
 
-            while (!eos) {
-                int inIndex = codec.dequeueInputBuffer(10000);
-                if (inIndex >= 0) {
-                    ByteBuffer in = codec.getInputBuffer(inIndex);
-                    if (in == null) throw new IOException("Buffer de áudio indisponível.");
-                    in.clear();
-                    if (remain > 0) {
-                        int n = (int)Math.min(Math.min((long)in.remaining(), (long)chunk.length), remain);
-                        n -= n % bytesPerFrame;
-                        if (n <= 0) throw new IOException("Dados de áudio WAV incompletos.");
-                        raf.readFully(chunk, 0, n);
-                        in.put(chunk, 0, n);
-                        long pts = framesQueued * 1000000L / wav.sampleRate;
-                        framesQueued += n / bytesPerFrame;
-                        codec.queueInputBuffer(inIndex, 0, n, pts, 0);
-                        remain -= n;
-                    } else {
-                        long pts = framesQueued * 1000000L / wav.sampleRate;
-                        codec.queueInputBuffer(inIndex, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+            while (!outputDone) {
+                if (!inputDone) {
+                    int inIndex = codec.dequeueInputBuffer(10000);
+                    if (inIndex >= 0) {
+                        ByteBuffer in = codec.getInputBuffer(inIndex);
+                        if (in == null) throw new IOException("Buffer de áudio indisponível.");
+                        in.clear();
+                        if (remain > 0) {
+                            int n = (int)Math.min(Math.min((long)in.remaining(), (long)chunk.length), remain);
+                            n -= n % bytesPerFrame;
+                            if (n <= 0) throw new IOException("Dados WAV incompletos.");
+                            raf.readFully(chunk, 0, n);
+                            in.put(chunk, 0, n);
+                            long pts = framesQueued * 1000000L / wav.sampleRate;
+                            framesQueued += n / bytesPerFrame;
+                            codec.queueInputBuffer(inIndex, 0, n, pts, 0);
+                            remain -= n;
+                        } else {
+                            long pts = framesQueued * 1000000L / wav.sampleRate;
+                            codec.queueInputBuffer(inIndex, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                            inputDone = true;
+                        }
                     }
                 }
-                eos = drainAudio(codec, muxer, info, started, track);
-                if (!started) {
-                    // drainAudio signals format change via the shared output format check below.
-                    if (hasOutputFormat(codec)) {
-                        track = muxer.addTrack(codec.getOutputFormat());
-                        muxer.start();
-                        started = true;
+
+                int outIndex = codec.dequeueOutputBuffer(info, 10000);
+                if (outIndex == MediaCodec.INFO_TRY_AGAIN_LATER) continue;
+                if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    if (muxerStarted) throw new IOException("Formato AAC mudou durante a codificação.");
+                    track = muxer.addTrack(codec.getOutputFormat());
+                    muxer.start();
+                    muxerStarted = true;
+                } else if (outIndex >= 0) {
+                    ByteBuffer data = codec.getOutputBuffer(outIndex);
+                    if (data != null && info.size > 0 && muxerStarted &&
+                        (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                        data.position(info.offset);
+                        data.limit(info.offset + info.size);
+                        muxer.writeSampleData(track, data, info);
                     }
+                    outputDone = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                    codec.releaseOutputBuffer(outIndex, false);
                 }
-                if (started) eos = drainAudio(codec, muxer, info, true, track);
             }
-            if (!started) throw new IOException("O codificador não produziu áudio AAC.");
+            if (!muxerStarted) throw new IOException("O codificador não produziu áudio AAC.");
         } finally {
             try { codec.stop(); } catch (Exception ignored) {}
             try { codec.release(); } catch (Exception ignored) {}
-            try { if (started) muxer.stop(); } catch (Exception ignored) {}
+            try { if (muxerStarted) muxer.stop(); } catch (Exception ignored) {}
             try { muxer.release(); } catch (Exception ignored) {}
         }
-    }
-
-    // The output-format event is captured by checking the codec's reported format after first drain.
-    private static boolean hasOutputFormat(MediaCodec codec) {
-        try { return codec.getOutputFormat() != null; } catch (Exception e) { return false; }
-    }
-
-    private static boolean drainAudio(MediaCodec codec, MediaMuxer muxer, MediaCodec.BufferInfo info,
-                                      boolean started, int track) throws Exception {
-        boolean eos = false;
-        while (true) {
-            int out = codec.dequeueOutputBuffer(info, 0);
-            if (out == MediaCodec.INFO_TRY_AGAIN_LATER) break;
-            if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                // The caller starts the muxer after detecting the format change.
-                break;
-            }
-            if (out >= 0) {
-                ByteBuffer data = codec.getOutputBuffer(out);
-                if (data != null && info.size > 0 && started &&
-                    (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                    data.position(info.offset); data.limit(info.offset + info.size);
-                    muxer.writeSampleData(track, data, info);
-                }
-                eos = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
-                codec.releaseOutputBuffer(out, false);
-                if (eos) break;
-            }
-        }
-        return eos;
     }
 
     private static void renderVideo(String title, String narration, int seconds, long audioUs,
