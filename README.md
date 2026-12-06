@@ -8,13 +8,13 @@ Aplicativo Android independente para criação de vídeos documentais curtos.
 - Tela inicial com campo para assunto.
 - Escolha de duração: 1, 2 ou 3 minutos.
 - Escolha da cor da legenda: amarela ou branca, posicionada na parte inferior da prévia.
-- Prévia vetorial animada simples.
+- Prévia vetorial animada em quatro etapas: pista/decolagem, subida entre nuvens, viagem espacial e novos horizontes.
 - Teste de narração usando a síntese de voz do Android em português do Brasil.
 
 ## O que ainda falta
 
 - Geração automática de roteiro.
-- Cenas e animações variadas conforme o assunto.
+- Cenas e animações variadas conforme o assunto (a prévia atual do avião é demonstrativa).
 - Sincronização real das legendas com a narração.
 - Trilha sonora e controle de volume.
 - Capa, título e hashtags automáticos.
