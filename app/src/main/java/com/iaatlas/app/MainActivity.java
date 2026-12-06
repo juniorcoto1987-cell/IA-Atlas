@@ -231,12 +231,12 @@ public class MainActivity extends Activity {
                             if (error != null || file == null) {
                                 status.setText("Falha ao montar o MP4 com áudio: " +
                                     (error == null ? "erro desconhecido" : error.getMessage()) +
-                                    "\\nNarração WAV: " + narrationFile.getAbsolutePath());
+                                    "\nNarração WAV: " + narrationFile.getAbsolutePath());
                                 Toast.makeText(MainActivity.this, "Falha na exportação. Confira a mensagem na tela.",
                                     Toast.LENGTH_LONG).show();
                                 return;
                             }
-                            status.setText("MP4 com narração salvo em:\\n" + file.getAbsolutePath());
+                            status.setText("MP4 com narração salvo em:\n" + file.getAbsolutePath());
                             Toast.makeText(MainActivity.this,
                                 "Vídeo MP4 com narração e legendas criado!",
                                 Toast.LENGTH_LONG).show();
