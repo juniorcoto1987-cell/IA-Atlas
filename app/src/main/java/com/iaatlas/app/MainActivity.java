@@ -30,13 +30,34 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.rgb(10, 15, 35));
         tts = new TextToSpeech(this, result -> {
             if (result == TextToSpeech.SUCCESS) {
-                int lang = tts.setLanguage(new Locale("pt", "BR"));
+                Locale ptBr = new Locale("pt", "BR");
+                int lang = tts.setLanguage(ptBr);
                 ttsReady = lang != TextToSpeech.LANG_MISSING_DATA &&
                            lang != TextToSpeech.LANG_NOT_SUPPORTED;
                 if (ttsReady) {
-                    // Voz um pouco mais grave e ritmo calmo, usando a voz pt-BR instalada no aparelho.
-                    tts.setPitch(0.82f);
-                    tts.setSpeechRate(0.94f);
+                    // Não force pitch grave: isso costuma deixar a voz artificial.
+                    // Escolha a melhor voz brasileira instalada; vozes de rede podem soar mais naturais.
+                    android.speech.tts.Voice bestVoice = null;
+                    if (android.os.Build.VERSION.SDK_INT >= 21 && tts.getVoices() != null) {
+                        for (android.speech.tts.Voice candidate : tts.getVoices()) {
+                            Locale voiceLocale = candidate.getLocale();
+                            if (voiceLocale != null &&
+                                "pt".equalsIgnoreCase(voiceLocale.getLanguage()) &&
+                                ("BR".equalsIgnoreCase(voiceLocale.getCountry()) ||
+                                 voiceLocale.getCountry().isEmpty())) {
+                                if (bestVoice == null ||
+                                    candidate.getQuality() > bestVoice.getQuality() ||
+                                    (candidate.getQuality() == bestVoice.getQuality() &&
+                                     candidate.isNetworkConnectionRequired() &&
+                                     !bestVoice.isNetworkConnectionRequired())) {
+                                    bestVoice = candidate;
+                                }
+                            }
+                        }
+                    }
+                    if (bestVoice != null) tts.setVoice(bestVoice);
+                    tts.setPitch(1.0f);
+                    tts.setSpeechRate(0.90f);
                 }
             }
         });
