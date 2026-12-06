@@ -180,6 +180,10 @@ public class MainActivity extends Activity {
         scriptButton.setText("GERAR ROTEIRO");
         root.addView(scriptButton, new LinearLayout.LayoutParams(-1, dp(50)));
         scriptButton.setOnClickListener(v -> generateScript());
+        Button researchButton = new Button(this);
+        researchButton.setText("PESQUISAR NA INTERNET E MONTAR ROTEIRO");
+        root.addView(researchButton, new LinearLayout.LayoutParams(-1, dp(50)));
+        researchButton.setOnClickListener(v -> researchAndGenerate());
         scriptPreview = new TextView(this);
         scriptPreview.setTextColor(Color.WHITE);
         scriptPreview.setTextSize(14);
@@ -327,6 +331,45 @@ public class MainActivity extends Activity {
         });
         int result = tts.synthesizeToFile(generatedScript, null, narrationFile, utteranceId);
         if (result != TextToSpeech.SUCCESS) status.setText("Falha ao iniciar a síntese da narração.");
+    }
+
+    private void researchAndGenerate() {
+        String subject = topic.getText().toString().trim();
+        if (subject.isEmpty()) { topic.setError("Digite o assunto do vídeo"); return; }
+        status.setText("Pesquisando fontes abertas na Wikipédia em português...");
+        researchButtonEnabled(false);
+        new Thread(() -> {
+            try {
+                ResearchService.Result result = ResearchService.search(subject);
+                runOnUiThread(() -> {
+                    researchButtonEnabled(true);
+                    generatedScript = ResearchService.toNarration(result);
+                    scriptPreview.setText("PESQUISA: " + result.title + "\\nFonte: " + result.source + "\\n\\n" + generatedScript);
+                    status.setText("Pesquisa concluída. Roteiro baseado no conteúdo encontrado; revise antes de exportar.");
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    researchButtonEnabled(true);
+                    status.setText("Não foi possível pesquisar agora: " + e.getMessage() +
+                        ". Você ainda pode usar GERAR ROTEIRO para criar um roteiro local.");
+                });
+            }
+        }, "ia-atlas-research").start();
+    }
+
+    private void researchButtonEnabled(boolean enabled) {
+        // Evita cliques repetidos enquanto a consulta de rede está em andamento.
+        View root = findViewById(android.R.id.content);
+        if (root instanceof ViewGroup) setButtonsEnabled((ViewGroup) root, enabled);
+    }
+
+    private void setButtonsEnabled(ViewGroup group, boolean enabled) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof Button && ((Button) child).getText().toString().contains("PESQUISAR"))
+                child.setEnabled(enabled);
+            if (child instanceof ViewGroup) setButtonsEnabled((ViewGroup) child, enabled);
+        }
     }
 
     private void generateScript() {
