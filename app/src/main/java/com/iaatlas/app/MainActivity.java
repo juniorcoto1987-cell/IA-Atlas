@@ -62,6 +62,55 @@ public class MainActivity extends Activity {
             }
         });
         buildScreen();
+        if (getIntent().getBooleanExtra("ia_atlas_ci_video_test", false)) {
+            new android.os.Handler(getMainLooper()).postDelayed(this::runExportPipelineTest, 1200);
+        }
+    }
+
+    // Gera uma narração WAV curta e determinística para validar o exportador real
+    // em um emulador de CI, sem depender de pacotes de voz instalados no emulador.
+    private void runExportPipelineTest() {
+        try {
+            String subject = "Teste de geração de vídeo IA Atlas";
+            String narration = "Este é um teste real do exportador do IA Atlas. O vídeo deve conter imagem, áudio e legenda sincronizada.";
+            File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MUSIC), "IAAtlas");
+            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Não foi possível criar a pasta de teste.");
+            File wav = new File(dir, "teste_pipeline.wav");
+            writeTestWav(wav, 4);
+            status.setText("Teste automático: renderizando MP4 com áudio e legendas...");
+            VideoExporter.export(this, subject, narration, wav, 4, Color.YELLOW, (file, error) -> {
+                if (error != null || file == null) {
+                    status.setText("TESTE FALHOU: " + (error == null ? "erro desconhecido" : error.getMessage()));
+                } else {
+                    status.setText("TESTE CONCLUÍDO: " + file.getAbsolutePath());
+                }
+            });
+        } catch (Exception e) {
+            status.setText("TESTE FALHOU: " + e.getMessage());
+        }
+    }
+
+    private void writeTestWav(File file, int seconds) throws java.io.IOException {
+        final int rate = 22050;
+        final int samples = rate * seconds;
+        final int dataBytes = samples * 2;
+        try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(file)))) {
+            out.writeBytes("RIFF"); writeLe32(out, 36 + dataBytes); out.writeBytes("WAVE");
+            out.writeBytes("fmt "); writeLe32(out, 16); writeLe16(out, 1); writeLe16(out, 1);
+            writeLe32(out, rate); writeLe32(out, rate * 2); writeLe16(out, 2); writeLe16(out, 16);
+            out.writeBytes("data"); writeLe32(out, dataBytes);
+            for (int i = 0; i < samples; i++) {
+                double envelope = Math.min(1.0, Math.min(i / 500.0, (samples - i) / 500.0));
+                short value = (short)(Math.sin(2.0 * Math.PI * 440.0 * i / rate) * 4500 * envelope);
+                writeLe16(out, value);
+            }
+        }
+    }
+    private void writeLe16(java.io.DataOutputStream out, int value) throws java.io.IOException {
+        out.writeByte(value & 255); out.writeByte((value >> 8) & 255);
+    }
+    private void writeLe32(java.io.DataOutputStream out, int value) throws java.io.IOException {
+        writeLe16(out, value & 65535); writeLe16(out, (value >>> 16) & 65535);
     }
 
     private void buildScreen() {
