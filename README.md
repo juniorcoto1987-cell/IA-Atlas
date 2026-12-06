@@ -2,13 +2,28 @@
 
 Aplicativo Android independente para criação de vídeos documentais curtos.
 
-## Objetivo
+## O que já está no projeto
 
-Criar vídeos verticais de 1, 2 ou 3 minutos a partir de um tema, com roteiro em português, cenas vetoriais animadas, narração, legendas inferiores amarelas ou brancas, música, capa, título e hashtags.
+- Estrutura Gradle de um aplicativo Android.
+- Tela inicial com campo para assunto.
+- Escolha de duração: 1, 2 ou 3 minutos.
+- Escolha da cor da legenda: amarela ou branca, posicionada na parte inferior da prévia.
+- Prévia vetorial animada simples.
+- Teste de narração usando a síntese de voz do Android em português do Brasil.
 
-## Estado do projeto
+## O que ainda falta
 
-Repositório inicial. A estrutura Android está em desenvolvimento. O motor de animação, a geração de roteiro, a sincronização de legendas e a exportação MP4 ainda precisam ser implementados e testados.
+- Geração automática de roteiro.
+- Cenas e animações variadas conforme o assunto.
+- Sincronização real das legendas com a narração.
+- Trilha sonora e controle de volume.
+- Capa, título e hashtags automáticos.
+- Renderização e exportação do vídeo final em MP4.
+- Compilação e teste em aparelho Android.
+
+## Como abrir
+
+Abra a pasta do projeto no Android Studio e aguarde a sincronização do Gradle. O projeto usa Android Gradle Plugin 8.7.3, compileSdk 35 e minSdk 23.
 
 ## Diretrizes
 
