@@ -373,8 +373,7 @@ public final class VideoExporter {
         p.setColor(Color.WHITE); p.setTextSize(28); p.setFakeBoldText(true);
         c.drawText("IA ATLAS", W/2f, 72, p);
         p.setFakeBoldText(false); p.setTextSize(17);
-        c.drawText(iss ? "ESTAÇÃO ESPACIAL INTERNACIONAL" :
-                   starlink ? "SATÉLITES EM ÓRBITA" : "DOCUMENTÁRIO", W/2f, 108, p);
+        c.drawText("IMAGENS REAIS • " + title.toUpperCase(java.util.Locale.ROOT), W/2f, 108, p);
 
         p.setColor(Color.argb(215,3,8,24)); c.drawRoundRect(18,H-176,W-18,H-24,18,18,p);
         p.setColor(captionColor); p.setTextSize(24); p.setFakeBoldText(true);
